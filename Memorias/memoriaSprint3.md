@@ -19,7 +19,7 @@ En el desarrollo de **LazyTrip**, SCRUM rige toda la organización humana, la co
   * **Scrum Master:** Actúa como facilitador del marco de trabajo, asegurando que el equipo comprenda y aplique correctamente las prácticas de SCRUM, eliminando bloqueos operativos y coordinando, junto con el área de Backend, la integración final de los módulos en la aplicación anfitriona.
   * **Equipo de Desarrollo (*Developers*):** Profesionales encargados de transformar los elementos del *Sprint Backlog* en incrementos funcionales de software de alta calidad. En este proyecto, las responsabilidades técnicas se especializan en tres frentes:
     * *Frontend Lead:* Diseño modular de la interfaz de usuario en Flutter, definición de contratos públicos inmutables, gestión de estado efímero y sistema de eventos desacoplados.
-    * *Backend Lead:* Implementación de adaptadores de persistencia asíncrona, modelado de datos y conexión con **Firebase Firestore**.
+    * *Backend Lead:* Implementación de adaptadores de persistencia asíncrona, modelado de datos y validaciones. En este sprint los datos se simulan con ficheros JSON, dejando la arquitectura preparada para conectar con **Firebase Firestore** en el siguiente sprint.
     * *DevOps & QA:* Diseño y ejecución de pruebas automatizadas, empaquetado modular, generación de documentación técnica y mantenimiento del flujo de integración continua.
 
 * **Artefactos y compromisos de seguimiento:**
@@ -40,10 +40,10 @@ El modelo **Waterfall (o ciclo de vida en cascada)**, formalizado originalmente 
 Dentro de **LazyTrip**, mientras SCRUM organiza el calendario y la colaboración entre personas, el modelo Waterfall gobierna la **disciplina de ingeniería aplicada a la construcción de cada módulo técnico**. De este modo, ningún componente visual ni servicio de datos se programa de manera improvisada, sino siguiendo cinco etapas secuenciales rigurosas:
 
 1. **Análisis de Requisitos y Especificación Funcional:** En esta primera etapa se identifica con precisión qué problema del dominio debe resolver el módulo (por ejemplo, la selección de fechas y horarios en los itinerarios de viaje), qué restricciones operativas existen (impedir fechas anteriores a la actual o asegurar formatos regionales homogéneos) y cuáles son sus criterios de aceptación visuales y funcionales.
-2. **Diseño de Arquitectura y Contrato de Interfaz:** Antes de escribir código de producción, se define la estructura interna y externa del componente. En la capa de presentación de LazyTrip, esto implica diseñar la maqueta visual bajo la paleta corporativa y especificar formalmente la API pública del widget (propiedades `final`, constructores `const`, tipos anulables con *Sound Null Safety* y *callbacks* tipados). En paralelo, para la capa de datos, se diseña el esquema de colecciones y documentos en Firebase Firestore.
+2. **Diseño de Arquitectura y Contrato de Interfaz:** Antes de escribir código de producción, se define la estructura interna y externa del componente. En la capa de presentación de LazyTrip, esto implica diseñar la maqueta visual bajo la paleta corporativa y especificar formalmente la API pública del widget (propiedades `final`, constructores `const`, tipos anulables con *Sound Null Safety* y *callbacks* tipados). En paralelo, para la capa de datos, se diseñan los modelos de dominio y los repositorios, de forma que más adelante se puedan conectar a Firebase Firestore sin tocar las pantallas.
 3. **Implementación y Codificación Modular:** Con el diseño aprobado, se procede a la programación aislada de cada unidad de software. Los componentes visuales se construyen mediante composición declarativa de widgets nativos de Flutter, encapsulando su estado efímero y manteniendo un desacoplamiento total respecto a la lógica de negocio y la base de datos.
 4. **Verificación, Validación y Pruebas:** Una vez finalizada la codificación, cada artefacto se somete a pruebas exhaustivas en entornos aislados (vistas de validación dedicadas con *Hot Reload* y baterías de pruebas automatizadas) para verificar que cumple todos los criterios de aceptación establecidos en la fase 1, que gestiona correctamente eventos cancelados o nulos y que libera los recursos de memoria al finalizar su ciclo de vida.
-5. **Integración y Despliegue:** Únicamente cuando un componente ha superado sin fallos la fase de verificación, se autoriza su fusión en la rama de desarrollo mediante *Pull Request*, procediendo a su instanciación dentro de las vistas principales de la aplicación anfitriona y a su enlace definitivo con la capa de persistencia en la nube.
+5. **Integración y Despliegue:** Únicamente cuando un componente ha superado sin fallos la fase de verificación, se autoriza su fusión en la rama de desarrollo mediante *Pull Request*, procediendo a su instanciación dentro de las vistas principales de la aplicación anfitriona y a su enlace con la capa de datos (de momento simulada, y en el siguiente sprint con la persistencia en la nube).
 
 ---
 ## 3. Desarrollo de Componentes Reutilizables
@@ -113,163 +113,137 @@ Para lograr esta independencia, el funcionamiento interno se ha dividido en dos 
 
 Finalmente, todo el conjunto se ha probado en una pantalla de validación (`PruebaComponentesScreen` en `lib/main.dart`), comprobando que ambos selectores reaccionan bien al tacto, aplican correctamente los colores de **LazyTrip** y comunican los datos elegidos sin errores ni acoplamientos innecesarios, quedando listos en la rama `feature/T3.1-T3.3-componentes-ui` para que el resto del equipo los integre en las vistas finales de la aplicación.
 
-### 4. Diseño de Base de Datos en Firebase
 
-## 1. Estructura Jerárquica de Colecciones
+---
 
-En Firestore conviene evitar documentos excesivamente pesados separando los itinerarios diarios y los gastos en subcolecciones dentro de cada viaje.
+### 3.4 Capa de Datos e Integración del Componente
 
-```text
-firestore-root/
-│
-├── users/ (Colección)
-│   └── {userId}/ (Documento - vinculado al UID de Firebase Auth)
-│
-├── trips/ (Colección)
-│   └── {tripId}/ (Documento)
-│       ├── itinerary_days/ (Subcolección)
-│       │   └── {dayId}/ (Documento)
-│       ├── expenses/ (Subcolección)
-│       │   └── {expenseId}/ (Documento)
-│       └── checklist/ (Subcolección)
-│           └── {itemId}/ (Documento)
-│
-└── destinations_catalog/ (Colección opcional para recomendaciones/plantillas)
-    └── {destinationId}/ (Documento)
+#### 3.4.1 Migración de Java Swing a Flutter
+
+El prototipo del Sprint 2 estaba hecho en Java Swing con NetBeans. Como **LazyTrip** es una aplicación pensada para el móvil, decidimos pasarlo a Flutter, que permite tener una sola base de código para Android e iOS [6].
+
+En la migración se mantuvieron las mismas pantallas y el mismo flujo del Paso 1, se adaptaron los colores a la paleta corporativa definida en el apartado 3.1.1 (blanco hielo `#F6FAFA`, teal `#0D8A99` y azul petróleo `#1C5D73` / `#133440`) y se reorganizó el código en capas. Las equivalencias principales fueron estas:
+
+| En Java Swing | En Flutter |
+|---|---|
+| JFrame / JPanel | Pantallas (`screens/`) |
+| Componentes en un JAR | Paquete Dart `lazytrip_widgets` |
+| Listeners | Callbacks `onFechaCambiada` / `onHoraCambiada` |
+| SwingWorker | `async` / `await` |
+| JUnit | `flutter_test` |
+
+#### 3.4.2 Arquitectura de la capa de datos
+
+La aplicación está separada en capas para que cada parte tenga una sola responsabilidad, siguiendo las recomendaciones de arquitectura de Flutter [7]:
+
+1. **Pantallas y componentes.** Muestran la información y recogen lo que hace el usuario.
+2. **Providers.** Guardan el estado de la pantalla y avisan cuando cambia.
+3. **Validador y repositorios.** Comprueban los datos y los traen o guardan.
+4. **Datos.** De momento son ficheros JSON de prueba.
+
+La idea principal es que las pantallas no saben de dónde salen los datos. Solo hablan con los providers, y los providers hablan con los repositorios. Así, si en el futuro tenemos una API o una base de datos, solo hay que cambiar el repositorio y las pantallas se quedan igual.
+
+Toda la capa de datos está en la carpeta `lib/data/`:
+
+```
+lib/data/
+├─ models/
+├─ repositories/
+├─ validators/
+└─ providers/
 ```
 
----
+#### 3.4.3 Modelos de dominio
 
-## 2. Esquema Detallado de Documentos
+Los modelos definen cómo son los datos de la aplicación:
 
-### Colección `users`
-Almacena el perfil del viajero y sus preferencias para que LazyTrip genere rutas personalizadas.
+- `Viaje`: destino, fechas y horas de llegada y salida y número de viajeros. Calcula cuántos días dura y se puede convertir a JSON y desde JSON.
+- `BorradorViaje`: el viaje mientras el usuario lo está rellenando en el Paso 1. Junta la fecha del calendario con la hora del reloj y, cuando está completo, se convierte en un `Viaje`.
+- `Actividad`: una actividad del itinerario con su tipo (alojamiento, comida o cultura), hora y precio.
+- `Itinerario`: el plan de cada día, con sus actividades, restaurantes y sugerencias, y el coste total de cada día.
 
-| Campo | Tipo de Dato | Descripción |
-| :--- | :--- | :--- |
-| `uid` | `string` | ID único generado por Firebase Authentication. |
-| `displayName` | `string` | Nombre visible del usuario. |
-| `email` | `string` | Correo electrónico. |
-| `photoUrl` | `string` | URL de la foto de perfil en Firebase Storage. |
-| `preferences` | `map` | `{ budgetLevel: "medium", pace: "relaxed", interests: ["food", "culture"] }` |
-| `createdAt` | `timestamp` | Fecha de registro. |
+#### 3.4.4 Repositorios y datos simulados
 
----
+Para acceder a los datos se ha usado el patrón repositorio [8]. Cada repositorio tiene dos partes:
 
-### Colección `trips`
-Representa cada viaje creado. Incluye un array `memberIds` para facilitar las consultas de seguridad y filtrar los viajes en los que participa un usuario (`where('memberIds', arrayContains: uid)`).
+- Una clase abstracta que dice qué se puede pedir, por ejemplo obtener los destinos, guardar un viaje u obtener el itinerario.
+- Una implementación *mock* que, como todavía no tenemos servidor, saca los datos de unos ficheros JSON (`destinos.json` e `itinerario_lisboa.json`).
 
-| Campo | Tipo de Dato | Descripción |
-| :--- | :--- | :--- |
-| `title` | `string` | Ej. `"Escapada a Roma"`. |
-| `destination` | `map` | `{ city: "Roma", country: "Italia", lat: 41.9028, lng: 12.4964 }` |
-| `startDate` | `timestamp` | Fecha de inicio del viaje. |
-| `endDate` | `timestamp` | Fecha de fin del viaje. |
-| `coverImageUrl` | `string` | Imagen de portada del viaje. |
-| `ownerId` | `string` | UID del creador del viaje. |
-| `memberIds` | `array<string>` | Lista de UIDs de todos los participantes (incluyendo al creador). |
-| `roles` | `map` | Mapa de permisos: `{ "uid_1": "admin", "uid_2": "editor" }`. |
-| `budget` | `map` | `{ totalLimit: 1200.0, currency: "EUR" }` |
-| `status` | `string` | `"planning"`, `"ongoing"`, `"completed"`. |
+Los repositorios *mock* esperan unos milisegundos antes de responder, para simular lo que tardaría un servidor real. Los viajes guardados se quedan en memoria mientras la app está abierta.
 
----
+Hay que tener en cuenta que, en este sprint, también son simulados el inicio de sesión (solo comprueba el formato del correo y que la contraseña tenga 8 caracteres) y el itinerario, que siempre es el de Lisboa.
 
-### Subcolección `trips/{tripId}/itinerary_days`
-Divide el viaje por días para cargar el itinerario de forma progresiva y fluida en Flutter.
+#### 3.4.5 Validaciones
 
-| Campo | Tipo de Dato | Descripción |
-| :--- | :--- | :--- |
-| `dayNumber` | `number` | Número de día (`1`, `2`, `3`...). |
-| `date` | `timestamp` | Fecha exacta correspondiente a ese día. |
-| `notes` | `string` | Notas generales del día. |
-| `activities` | `array<map>` | Lista ordenada de paradas/actividades del día (ver estructura abajo). |
+La clase `ViajeValidator` comprueba los datos del Paso 1 antes de guardarlos y devuelve una lista de mensajes de error claros para el usuario. Las reglas son estas:
 
-**Estructura de cada elemento dentro de `activities`:**
-```json
-{
-  "activityId": "act_01",
-  "order": 1,
-  "title": "Visita al Coliseo",
-  "category": "sightseeing",
-  "startTime": "09:30",
-  "durationMinutes": 120,
-  "location": {
-    "address": "Piazza del Colosseo, 1",
-    "lat": 41.8902,
-    "lng": 12.4922
-  },
-  "estimatedCost": 18.0,
-  "isBooked": true,
-  "bookingUrl": "https://..."
-}
-```
+- Tiene que haber un destino.
+- Tienen que estar las fechas y las horas de llegada y de salida.
+- La llegada no puede ser anterior a hoy.
+- La salida tiene que ser posterior a la llegada. Si son a la misma hora también es un error.
+- Tiene que viajar al menos una persona.
 
----
+Al tener la validación en una clase aparte, se puede probar sin abrir la interfaz y se puede reutilizar en otras pantallas.
 
-### Subcolección `trips/{tripId}/expenses`
-Permite llevar el control de presupuesto y división de gastos entre los miembros del viaje.
+#### 3.4.6 Enlace de datos (*data binding*)
 
-| Campo | Tipo de Dato | Descripción |
-| :--- | :--- | :--- |
-| `title` | `string` | Concepto del gasto (ej. `"Cena Trastevere"`). |
-| `amount` | `number` | Importe total (`45.50`). |
-| `currency` | `string` | Divisa (`"EUR"`). |
-| `category` | `string` | `"food"`, `"transport"`, `"accommodation"`, `"tickets"`, `"other"`. |
-| `paidBy` | `string` | UID del usuario que pagó. |
-| `splitBetween` | `array<string>` | UIDs de los usuarios entre los que se divide el gasto. |
-| `date` | `timestamp` | Fecha y hora del gasto. |
+Para conectar los componentes con los datos se ha usado el paquete `provider` con `ChangeNotifier`, que es la forma sencilla que recomienda Flutter para compartir el estado entre pantallas [9], [10].
 
----
+El funcionamiento es así:
 
-### Subcolección `trips/{tripId}/checklist`
-Lista de equipaje y tareas previas compartidas o personales.
+1. El componente `SelectorFechaField` o `SelectorHorarioField` avisa con `onFechaCambiada` u `onHoraCambiada` cuando el usuario elige una fecha o una hora.
+2. La pantalla llama al provider (por ejemplo `cambiarFechaLlegada`), que guarda el valor y llama a `notifyListeners()`.
+3. Las pantallas que escuchan con `context.watch` se vuelven a dibujar solas con el dato nuevo.
+4. Al pulsar Continuar, el provider pasa el borrador por el validador. Si hay errores, los muestra; si no, guarda el viaje.
 
-| Campo | Tipo de Dato | Descripción |
-| :--- | :--- | :--- |
-| `text` | `string` | Ej. `"Pasaporte"`, `"Adaptador de enchufe"`. |
-| `isCompleted` | `boolean` | `true` o `false`. |
-| `assignedTo` | `string` | UID del responsable (o `null` si es general). |
-| `category` | `string` | `"documents"`, `"clothing"`, `"tech"`, `"health"`. |
+De esta forma, el componente visual solo captura la interacción y la lógica queda fuera de él, como pide la *Definition of Done*.
 
----
+#### 3.4.7 Operaciones asíncronas y riesgo R-02
 
-## 3. Reglas de Seguridad Básicas (`firestore.rules`)
+En la matriz de riesgos, el R-02 (bloqueo del hilo de la interfaz por operaciones pesadas de datos) tenía una severidad de 16, que es alta. Para prevenirlo, todas las llamadas a los repositorios son asíncronas con `Future`, `async` y `await` [11]. Mientras se guarda, la app no se congela: el provider marca `guardando = true` y la pantalla muestra un indicador de carga.
 
-Para proteger los datos en producción y asegurar que solo los miembros de un viaje puedan leer o editar sus datos:
+Si el repositorio falla, el error se captura y se muestra el mensaje "No se ha podido guardar el viaje. Inténtalo de nuevo.", y la app sigue funcionando.
 
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    
-    // Usuarios: cada usuario solo puede leer y editar su propio perfil
-    match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-    }
+#### 3.4.8 Integración del componente
 
-    // Viajes: solo los usuarios incluidos en memberIds tienen acceso
-    match /trips/{tripId} {
-      allow create: if request.auth != null;
-      allow read, update: if request.auth != null && request.auth.uid in resource.data.memberIds;
-      allow delete: if request.auth != null && request.auth.uid == resource.data.ownerId;
+Junto con el Scrum Master, se integraron los componentes `SelectorFechaField` y `SelectorHorarioField` del paquete `lazytrip_widgets` en la pantalla del Paso 1 (`fecha_screen`). El paquete se añade al proyecto como dependencia local en el `pubspec.yaml`, que es el equivalente en Flutter al JAR que pide el SOW.
 
-      // Subcolecciones heredan la validación de pertenencia al viaje padre
-      match /{subcollection}/{docId} {
-        allow read, write: if request.auth != null && 
-          request.auth.uid in get(/databases/$(database)/documents/trips/$(tripId)).data.memberIds;
-      }
-    }
-  }
-}
-```
+Cada selector se crea con su `etiqueta` (LLEGADA, HORA DE LLEGADA, SALIDA y HORA DE SALIDA), recibe el valor guardado en el provider como `fechaInicial` u `horaInicial` y avisa al provider con `onFechaCambiada` u `onHoraCambiada`. Además de los parámetros del apartado 3.1.2, se añadieron dos opcionales: `fechaMaxima`, para limitar el último día del calendario, y `habilitado`, para desactivar el campo.
 
----
+Se comprobó que los componentes funcionan bien con el resto de la app:
 
-## 4. Recomendaciones de Implementación en Flutter
+- Limitan las fechas para no dejar elegir días pasados, y la fecha de salida no puede ser anterior a la de llegada.
+- Muestran el formato `dd/mm/aaaa` en español.
+- Se desactivan mientras se guarda.
 
-* **Dependencias en `pubspec.yaml`:** Añade `firebase_core`, `firebase_auth` y `cloud_firestore` (y `firebase_storage` si vais a subir fotos de perfil o comprobantes de reservas).
-* **Persistencia Offline:** Firestore la activa por defecto en Android e iOS, lo cual es clave en una app de viajes para consultar itinerarios sin conexión a internet en el extranjero.
-* **Modelos en Dart:** Utiliza métodos `fromFirestore(DocumentSnapshot doc)` y `toMap()` en vuestras clases de modelo (`TripModel`, `ActivityModel`, `ExpenseModel`) dentro de `lib/models/` para mantener limpio el código de la interfaz.
+Después, la pantalla de presupuesto muestra el viaje guardado.
+
+#### 3.4.9 Pruebas de la capa de datos
+
+Junto con el responsable de DevOps & QA se prepararon pruebas con `flutter_test` [12]. Para probar los providers sin depender de los JSON se usan repositorios falsos.
+
+| Fichero | Número de pruebas | Qué comprueba |
+|---|---|---|
+| `viaje_validator_test.dart` | 7 | Una prueba por cada regla del validador |
+| `viaje_provider_test.dart` | 6 | Que avisa de cada cambio, que guarda con datos correctos, que no guarda con datos incompletos, el error del repositorio y la cancelación |
+| `itinerario_provider_test.dart` | 6 | La carga, los errores, el total del día y que añade sugerencias ordenadas y sin repetir |
+| `widget_test.dart` | 2 | Que la app arranca y que Continuar muestra los errores |
+
+En total son 21 pruebas de la aplicación, a las que se suman las 12 pruebas de los componentes del paquete. Todas se ejecutan con el comando `flutter test`.
+
+#### 3.4.10 Dificultades y próximos pasos
+
+Dificultades:
+
+- Configurar el entorno de Flutter en Android Studio: instalar el SDK de Flutter, las herramientas de línea de comandos de Android y el NDK que pedía Gradle.
+- Adaptar la lógica de Swing a la forma de trabajar de Flutter, que es declarativa y se basa en estados.
+
+Próximos pasos para el siguiente sprint:
+
+- Crear un repositorio real que se conecte a una API o a una base de datos, por ejemplo Firebase Firestore, sin tocar las pantallas.
+- Guardar los viajes de forma persistente para que no se pierdan al cerrar la app.
+- Cambiar el inicio de sesión simulado por uno real.
+- Generar itinerarios según el destino que elige el usuario, y no siempre el de Lisboa.
 
 ### Referencias
 
@@ -282,3 +256,17 @@ service cloud.firestore {
 [4] IONOS Digital Guide, «El modelo en cascada: desarrollo secuencial de software», *IONOS*. [En línea]. Disponible en: https://www.ionos.es/digitalguide/paginas-web/desarrollo-web/el-modelo-en-cascada/
 
 [5] Institute of Project Management, «¿Qué es la metodología en cascada? Todo lo que necesitas saber», *Institute of Project Management Blog*. [En línea]. Disponible en: https://instituteprojectmanagement.com/es/blog/que-es-la-metodologia-en-cascada-todo-lo-que-necesitas-saber/
+
+[6] Google, «Flutter documentation», *docs.flutter.dev*. [En línea]. Disponible en: https://docs.flutter.dev/. [Accedido: 18-nov-2026].
+
+[7] Google, «Guide to app architecture», *docs.flutter.dev*. [En línea]. Disponible en: https://docs.flutter.dev/app-architecture. [Accedido: 19-nov-2026].
+
+[8] M. Fowler, «Repository», en *Catalog of Patterns of Enterprise Application Architecture*. [En línea]. Disponible en: https://martinfowler.com/eaaCatalog/repository.html. [Accedido: 19-nov-2026].
+
+[9] Google, «Simple app state management», *docs.flutter.dev*. [En línea]. Disponible en: https://docs.flutter.dev/data-and-backend/state-mgmt/simple. [Accedido: 21-nov-2026].
+
+[10] R. Rousselet, «provider», *pub.dev*. [En línea]. Disponible en: https://pub.dev/packages/provider. [Accedido: 21-nov-2026].
+
+[11] Dart, «Asynchronous programming: futures, async, await», *dart.dev*. [En línea]. Disponible en: https://dart.dev/libraries/async/async-await. [Accedido: 24-nov-2026].
+
+[12] Google, «Testing Flutter apps», *docs.flutter.dev*. [En línea]. Disponible en: https://docs.flutter.dev/testing/overview. [Accedido: 25-nov-2026].
