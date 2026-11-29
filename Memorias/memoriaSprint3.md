@@ -46,6 +46,72 @@ Dentro de **LazyTrip**, mientras SCRUM organiza el calendario y la colaboración
 5. **Integración y Despliegue:** Únicamente cuando un componente ha superado sin fallos la fase de verificación, se autoriza su fusión en la rama de desarrollo mediante *Pull Request*, procediendo a su instanciación dentro de las vistas principales de la aplicación anfitriona y a su enlace definitivo con la capa de persistencia en la nube.
 
 ---
+## 3. Desarrollo de Componentes Reutilizables
+
+### 3.1 Diseño de la Interfaz y Especificación de Componentes
+
+#### 3.1.1 Idea Visual, Prototipo en Figma y Piezas Reutilizables
+
+Para arrancar el Sprint 3 de **LazyTrip**, el primer paso ha sido plantear cómo se va a ver y cómo se va a usar la aplicación en el móvil antes de empezar a programar. El objetivo principal ha sido diseñar una interfaz limpia, moderna y fácil de entender siguiendo las guías de Material Design, utilizando una paleta corporativa basada en tonos blanco hielo (`#F6FAFA`), teal (`#0D8A99`) y azul petróleo (`#1C5D73` / `#133440`) para transmitir calma y claridad mientras el usuario organiza su viaje. Para validar este diseño antes de escribir código, se ha elaborado un prototipo interactivo en **Figma**
+https://www.figma.com/make/XrHAtQIC0psvg450hWoZW7/LazyTrip-m%C3%B3vil?t=tuQFOm0Lt50xw33o-1
+
+
+Al analizar las pantallas principales de la aplicación —especialmente los formularios para crear y editar actividades dentro de un itinerario—, vimos claro que había dos elementos que se repetían constantemente y que convenía fabricar como piezas independientes y reutilizables en Flutter:
+
+* **Selector de Fecha (`SelectorFechaField`):** Es un campo visual con borde redondeado y un icono de calendario. Al tocarlo, despliega un calendario nativo por meses y años para elegir el día del viaje de forma rápida, evitando que el usuario tenga que escribir números a mano o equivocarse con el formato.
+* **Selector de Hora (`SelectorHorarioField`):** Es un campo con icono de reloj que, al pulsarlo, abre un selector horario visual con cambio entre AM y PM, pensado para fijar la hora exacta de cada actividad o reserva sin complicaciones.
+
+---
+
+#### 3.1.2 Arquitectura de Datos: Qué Entra y Qué Sale de Cada Componente
+
+Para que cualquier compañero del equipo pueda colocar estos dos selectores dentro de las pantallas reales de la aplicación sin necesidad de revisar o modificar su código interno, ambos widgets se han construido siguiendo el principio de **«caja negra»**. Esto significa que cada componente esconde su lógica visual (cómo dibuja la caja, cómo formatea el texto o cómo pinta el calendario) y solo expone hacia el exterior una serie de parámetros de entrada y salida muy sencillos.
+
+Asimismo, el diseño de ambos componentes se apoya en dos reglas fundamentales de Dart para evitar fallos mientras la app está abierta:
+
+1. **Inmutabilidad (`final` y `const`):** Todas las opciones de configuración que recibe el componente desde fuera se declaran como fijas y con constructores constantes. De este modo, el componente no puede cambiar por su cuenta las reglas que le ha dado la pantalla principal y Flutter evita redibujar la pieza si nada ha cambiado.
+2. **Seguridad frente a valores vacíos (*Sound Null Safety*):** Todos los parámetros opcionales permiten valores nulos por defecto. Por dentro, el código utiliza operadores de seguridad para que, si una pantalla crea el selector sin pasarle ningún dato opcional, el componente funcione igualmente sin provocar errores ni cierres inesperados.
+
+A continuación se resume qué información puede recibir cada componente al crearse y qué dato devuelve cuando el usuario termina de usarlo:
+
+| Componente | Datos que recibe al crearse (Entrada) | Valores por defecto | Qué devuelve al usarlo (Salida) |
+| :--- | :--- | :--- | :--- |
+| **`SelectorFechaField`** | • `key`: Identificador en pantalla.<br>• `etiqueta`: Texto superior (ej. *"FECHA"*).<br>• `fechaInicial`: Fecha precargada al editar.<br>• `fechaMinima`: Primer día permitido en el calendario.<br>• `onFechaCambiada`: Aviso de cambio. | • Sin etiqueta superior.<br>• Muestra el texto guía `dd/mm/aaaa`.<br>• Toma el día de hoy (`DateTime.now()`) como fecha mínima. | Envía hacia la pantalla padre la nueva fecha elegida en formato `DateTime`. |
+| **`SelectorHorarioField`** | • `key`: Identificador en pantalla.<br>• `etiqueta`: Texto superior (ej. *"HORA"*).<br>• `horaInicial`: Hora precargada al editar.<br>• `onHoraCambiada`: Aviso de cambio. | • Sin etiqueta superior.<br>• Muestra el texto guía `--:--`. | Envía hacia la pantalla padre la nueva hora elegida en formato `TimeOfDay`. |
+
+---
+
+#### 3.1.3 Condiciones de Aceptación y Validación en GitHub Projects
+
+Antes de dar por buenas estas piezas e integrarlas en el proyecto común, se definieron en el tablero de **GitHub Projects** las reglas funcionales y visuales que debían cumplir obligatoriamente:
+
+* **Instanciación segura y flexible:** Ambos widgets deben poder crearse tanto vacíos (para crear un viaje nuevo) como con datos precargados (para editar un viaje existente) sin producir errores.
+* **Despliegue fluido de selectores nativos:** Al tocar sobre cualquiera de los campos, debe abrirse al instante el calendario (`showDatePicker`) o el reloj (`showTimePicker`) del sistema sin que la pantalla se bloquee.
+* **Control de fechas pasadas:** En `SelectorFechaField`, el calendario debe bloquear automáticamente cualquier día anterior a la `fechaMinima` configurada (o anterior al día actual si no se indica otra).
+* **Formato correcto y coherencia visual:** Al confirmar una selección, el texto del campo debe actualizarse al formato `dd/mm/aaaa` para fechas o al formato horario regional para horas. Visualmente, ambos campos deben mantener fondo blanco sobre superficie `#F6FAFA`, bordes redondeados de `18 px`, textos en azul petróleo (`#133440`) y resaltar tanto el borde como el icono en color teal (`#0D8A99`) una vez elegido un valor, adaptándose sin desbordamientos tanto solos como colocados uno al lado del otro (`Row` + `Expanded`).
+
+---
+
+### 3.2 Gestión de Estado Local e Implementación Reactiva
+
+Para que los selectores respondan al instante cuando el usuario elige un día o una hora, ambos se han implementado como `StatefulWidget`, manteniendo únicamente un estado interno ligero y privado (`DateTime? _fechaSeleccionada` y `TimeOfDay? _horaSeleccionada`).
+
+Cuando el componente aparece en pantalla por primera vez, el método `initState()` comprueba si la pantalla padre le ha pasado una `fechaInicial` o una `horaInicial` para mostrarla desde el primer segundo. Posteriormente, cada vez que el usuario abre el calendario o el reloj y confirma una opción válida (`elegida != null`), el widget ejecuta `setState()` para actualizar exclusivamente su propio texto e icono en pantalla, sin necesidad de recargar el resto del formulario.
+
+Además, al estar construidos con elementos ligeros de Flutter (`Text` e `Icon`) y apoyarse en ventanas modales nativas del sistema, ninguno de los dos componentes necesita controladores pesados en memoria (como `TextEditingController` o `AnimationController`). Esto garantiza un consumo mínimo de recursos y un cierre limpio cuando el usuario sale de la pantalla.
+
+---
+
+### 3.3 Sistema de Eventos y Callbacks Desacoplados
+
+Uno de los objetivos técnicos más importantes ha sido conseguir que los componentes visuales estén **totalmente separados de la base de datos y de la lógica de negocio**. El selector de fecha o de hora no sabe —ni necesita saber— si el dato elegido se va a guardar en Firebase Firestore, si servirá para filtrar una búsqueda o si forma parte de un viaje antiguo que se está editando.
+
+Para lograr esta independencia, el funcionamiento interno se ha dividido en dos pasos muy claros:
+
+1. **Detección del toque (`InkWell`):** Cada campo está envuelto en un widget `InkWell` con su evento `onTap`. Cuando el usuario pulsa sobre el recuadro, muestra el efecto visual de pulsación y abre el modal nativo correspondiente (`showDatePicker` o `showTimePicker`) personalizado con el color azul petróleo corporativo (`#1C5D73`).
+2. **Aviso hacia la pantalla principal (`onFechaCambiada` y `onHoraCambiada`):** Una vez que el usuario pulsa «Aceptar» en el calendario o en el reloj y el componente actualiza su vista con `setState()`, dispara el aviso hacia la pantalla contenedora mediante la llamada segura `widget.onFechaCambiada?.call(elegida)` (o `widget.onHoraCambiada?.call(elegida)`). De esta forma, entrega el dato limpio hacia arriba y deja que sea la pantalla principal o la capa de servicios quien decida cómo guardarlo o procesarlo.
+
+Finalmente, todo el conjunto se ha probado en una pantalla de validación (`PruebaComponentesScreen` en `lib/main.dart`), comprobando que ambos selectores reaccionan bien al tacto, aplican correctamente los colores de **LazyTrip** y comunican los datos elegidos sin errores ni acoplamientos innecesarios, quedando listos en la rama `feature/T3.1-T3.3-componentes-ui` para que el resto del equipo los integre en las vistas finales de la aplicación.
 
 ### Referencias
 
