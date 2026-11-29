@@ -21,7 +21,7 @@
 | Nombre del Integrante | Nota Final (%) |
 | :--- | :---: |
 | Alejandro Moreno Luna | 90% |
-| Antonio Muñoz Herrera | |
+| Antonio Muñoz Herrera | 85% |
 | Joaquín Torrubia Oria | |
 | Víctor Pérez Martínez |  |
 | Lucas Moreno Bravo |  |
