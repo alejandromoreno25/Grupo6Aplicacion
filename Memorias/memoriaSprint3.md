@@ -245,6 +245,164 @@ Próximos pasos para el siguiente sprint:
 - Cambiar el inicio de sesión simulado por uno real.
 - Generar itinerarios según el destino que elige el usuario, y no siempre el de Lisboa.
 
+### 4. Diseño de Base de Datos en FireBase
+
+## 4.1 Estructura Jerárquica de Colecciones
+
+En Firestore conviene evitar documentos excesivamente pesados separando los itinerarios diarios y los gastos en subcolecciones dentro de cada viaje.
+
+```text
+firestore-root/
+│
+├── users/ (Colección)
+│   └── {userId}/ (Documento - vinculado al UID de Firebase Auth)
+│
+├── trips/ (Colección)
+│   └── {tripId}/ (Documento)
+│       ├── itinerary_days/ (Subcolección)
+│       │   └── {dayId}/ (Documento)
+│       ├── expenses/ (Subcolección)
+│       │   └── {expenseId}/ (Documento)
+│       └── checklist/ (Subcolección)
+│           └── {itemId}/ (Documento)
+│
+└── destinations_catalog/ (Colección opcional para recomendaciones/plantillas)
+    └── {destinationId}/ (Documento)
+```
+
+---
+
+## 4.2 Esquema Detallado de Documentos
+
+### Colección `users`
+Almacena el perfil del viajero y sus preferencias para que LazyTrip genere rutas personalizadas.
+
+| Campo | Tipo de Dato | Descripción |
+| :--- | :--- | :--- |
+| `uid` | `string` | ID único generado por Firebase Authentication. |
+| `displayName` | `string` | Nombre visible del usuario. |
+| `email` | `string` | Correo electrónico. |
+| `photoUrl` | `string` | URL de la foto de perfil en Firebase Storage. |
+| `preferences` | `map` | `{ budgetLevel: "medium", pace: "relaxed", interests: ["food", "culture"] }` |
+| `createdAt` | `timestamp` | Fecha de registro. |
+
+---
+
+### Colección `trips`
+Representa cada viaje creado. Incluye un array `memberIds` para facilitar las consultas de seguridad y filtrar los viajes en los que participa un usuario (`where('memberIds', arrayContains: uid)`).
+
+| Campo | Tipo de Dato | Descripción |
+| :--- | :--- | :--- |
+| `title` | `string` | Ej. `"Escapada a Roma"`. |
+| `destination` | `map` | `{ city: "Roma", country: "Italia", lat: 41.9028, lng: 12.4964 }` |
+| `startDate` | `timestamp` | Fecha de inicio del viaje. |
+| `endDate` | `timestamp` | Fecha de fin del viaje. |
+| `coverImageUrl` | `string` | Imagen de portada del viaje. |
+| `ownerId` | `string` | UID del creador del viaje. |
+| `memberIds` | `array<string>` | Lista de UIDs de todos los participantes (incluyendo al creador). |
+| `roles` | `map` | Mapa de permisos: `{ "uid_1": "admin", "uid_2": "editor" }`. |
+| `budget` | `map` | `{ totalLimit: 1200.0, currency: "EUR" }` |
+| `status` | `string` | `"planning"`, `"ongoing"`, `"completed"`. |
+
+---
+
+### Subcolección `trips/{tripId}/itinerary_days`
+Divide el viaje por días para cargar el itinerario de forma progresiva y fluida en Flutter.
+
+| Campo | Tipo de Dato | Descripción |
+| :--- | :--- | :--- |
+| `dayNumber` | `number` | Número de día (`1`, `2`, `3`...). |
+| `date` | `timestamp` | Fecha exacta correspondiente a ese día. |
+| `notes` | `string` | Notas generales del día. |
+| `activities` | `array<map>` | Lista ordenada de paradas/actividades del día (ver estructura abajo). |
+
+**Estructura de cada elemento dentro de `activities`:**
+```json
+{
+  "activityId": "act_01",
+  "order": 1,
+  "title": "Visita al Coliseo",
+  "category": "sightseeing",
+  "startTime": "09:30",
+  "durationMinutes": 120,
+  "location": {
+    "address": "Piazza del Colosseo, 1",
+    "lat": 41.8902,
+    "lng": 12.4922
+  },
+  "estimatedCost": 18.0,
+  "isBooked": true,
+  "bookingUrl": "https://..."
+}
+```
+
+---
+
+### Subcolección `trips/{tripId}/expenses`
+Permite llevar el control de presupuesto y división de gastos entre los miembros del viaje.
+
+| Campo | Tipo de Dato | Descripción |
+| :--- | :--- | :--- |
+| `title` | `string` | Concepto del gasto (ej. `"Cena Trastevere"`). |
+| `amount` | `number` | Importe total (`45.50`). |
+| `currency` | `string` | Divisa (`"EUR"`). |
+| `category` | `string` | `"food"`, `"transport"`, `"accommodation"`, `"tickets"`, `"other"`. |
+| `paidBy` | `string` | UID del usuario que pagó. |
+| `splitBetween` | `array<string>` | UIDs de los usuarios entre los que se divide el gasto. |
+| `date` | `timestamp` | Fecha y hora del gasto. |
+
+---
+
+### Subcolección `trips/{tripId}/checklist`
+Lista de equipaje y tareas previas compartidas o personales.
+
+| Campo | Tipo de Dato | Descripción |
+| :--- | :--- | :--- |
+| `text` | `string` | Ej. `"Pasaporte"`, `"Adaptador de enchufe"`. |
+| `isCompleted` | `boolean` | `true` o `false`. |
+| `assignedTo` | `string` | UID del responsable (o `null` si es general). |
+| `category` | `string` | `"documents"`, `"clothing"`, `"tech"`, `"health"`. |
+
+---
+
+## 4.3 Reglas de Seguridad Básicas (`firestore.rules`)
+
+Para proteger los datos en producción y asegurar que solo los miembros de un viaje puedan leer o editar sus datos:
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Usuarios: cada usuario solo puede leer y editar su propio perfil
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Viajes: solo los usuarios incluidos en memberIds tienen acceso
+    match /trips/{tripId} {
+      allow create: if request.auth != null;
+      allow read, update: if request.auth != null && request.auth.uid in resource.data.memberIds;
+      allow delete: if request.auth != null && request.auth.uid == resource.data.ownerId;
+
+      // Subcolecciones heredan la validación de pertenencia al viaje padre
+      match /{subcollection}/{docId} {
+        allow read, write: if request.auth != null && 
+          request.auth.uid in get(/databases/$(database)/documents/trips/$(tripId)).data.memberIds;
+      }
+    }
+  }
+}
+```
+
+---
+
+## 4.4 Recomendaciones de Implementación en Flutter
+
+* **Dependencias en `pubspec.yaml`:** Añade `firebase_core`, `firebase_auth` y `cloud_firestore` (y `firebase_storage` si vais a subir fotos de perfil o comprobantes de reservas).
+* **Persistencia Offline:** Firestore la activa por defecto en Android e iOS, lo cual es clave en una app de viajes para consultar itinerarios sin conexión a internet en el extranjero.
+* **Modelos en Dart:** Utiliza métodos `fromFirestore(DocumentSnapshot doc)` y `toMap()` en vuestras clases de modelo (`TripModel`, `ActivityModel`, `ExpenseModel`) dentro de `lib/models/` para mantener limpio el código de la interfaz.
+
 ### Referencias
 
 [1] Atlassian, «Scrum: Qué es, cómo funciona y cómo empezar», *Atlassian Agile Coach*. [En línea]. Disponible en: https://www.atlassian.com/es/agile/scrum
