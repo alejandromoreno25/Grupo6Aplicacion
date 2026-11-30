@@ -24,4 +24,4 @@
 | Antonio Muñoz Herrera | 85% |
 | Joaquín Torrubia Oria | 90% |
 | Víctor Pérez Martínez |  |
-| Lucas Moreno Bravo |  |
+| Lucas Moreno Bravo | 80% |
