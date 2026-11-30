@@ -1,0 +1,32 @@
+{
+  "destino": "Lisboa",
+  "resumen": "12/06/2026 → 16/06/2026 · 5 días · Cultura y turismo",
+  "dias": [
+    {
+      "numero": 1,
+      "etiqueta": "Vie, 12 Jun",
+      "titulo": "Primera toma de contacto con Lisboa",
+      "ruta": "5,8 km · 42 min andando",
+      "actividades": [
+        {"hora": "11:30", "tipo": "alojamiento", "titulo": "Llegada, traslado y check-in", "descripcion": "Deja el equipaje y acomódate", "precio": 0},
+        {"hora": "13:30", "tipo": "comida", "titulo": "Comida en O Trevo", "descripcion": "Elegido por ti · 6 min a pie · 4,7 en Google", "precio": 18},
+        {"hora": "16:00", "tipo": "cultura", "titulo": "Baixa y Elevador de Santa Justa", "descripcion": "Cultura y turismo · 2 h 30 min", "precio": 12},
+        {"hora": "20:30", "tipo": "comida", "titulo": "Cena en Time Out Market", "descripcion": "Terraza · 4,6 en Google · Reserva sugerida", "precio": 24}
+      ]
+    },
+    {"numero": 2, "etiqueta": "Sáb, 13 Jun", "titulo": "Día por planificar", "actividades": []},
+    {"numero": 3, "etiqueta": "Dom, 14 Jun", "titulo": "Día por planificar", "actividades": []},
+    {"numero": 4, "etiqueta": "Lun, 15 Jun", "titulo": "Día por planificar", "actividades": []},
+    {"numero": 5, "etiqueta": "Mar, 16 Jun", "titulo": "Día por planificar", "actividades": []}
+  ],
+  "restaurantes": [
+    {"nombre": "O Trevo", "valoracion": 4.7, "minutos": 5, "precio": "€ · 12-25 €"},
+    {"nombre": "Time Out Market", "valoracion": 4.6, "minutos": 6, "precio": "€€ · 12-25 €"},
+    {"nombre": "Taberna da Rua", "valoracion": 4.5, "minutos": 7, "precio": "€€€ · 12-25 €"}
+  ],
+  "sugerencias": [
+    {"titulo": "Alfama y Castillo de San Jorge", "descripcion": "Uno de los lugares imprescindibles, con vistas y mucha historia local.", "valoracion": 4.9, "precio": 15},
+    {"titulo": "Baixa y Elevador de Santa Justa", "descripcion": "Perfecto para pasear, hacer fotos y descubrir comercios tradicionales.", "valoracion": 4.8, "precio": 12},
+    {"titulo": "Belém y Monasterio de los Jerónimos", "descripcion": "Una experiencia popular entre viajeros, ideal para completar la tarde.", "valoracion": 4.7, "precio": 10}
+  ]
+}
