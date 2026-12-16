@@ -272,13 +272,7 @@ En este proceso no solo se evalúa si la tecnología existe y está disponible a
 ## 5.2 ¿Qué Debemos Aportar?
 
 ### 5.2.1 Pila Tecnológica
-
-#### Lenguajes y Librería Gráfica (Entorno de Escritorio)
-* **Java:** Seleccionado como lenguaje de programación principal para la versión de escritorio por el dominio previo del equipo. Permite diseñar una arquitectura sólida, bien estructurada y escalable, reduciendo significativamente la curva de aprendizaje inicial.
-* **Swing:** Librería gráfica nativa de Java elegida para el desarrollo de la interfaz de usuario. Aunque presenta un diseño convencional, proporciona los componentes básicos necesarios (ventanas, paneles, botones) para estructurar la aplicación.
-* **Soporte HiDPI:** Swing ofrece soporte nativo para pantallas de alta densidad de píxeles (HiDPI/4K), escalando automáticamente los componentes gráficos para evitar interfaces borrosas o desproporcionadas y garantizando la nitidez de la tipografía y los elementos visuales.
-
-#### Lenguaje y Framework (Entorno Móvil)
+#### Lenguaje y Framework 
 * **Dart:** Lenguaje seleccionado para el desarrollo móvil multiplataforma. Ofrece una sintaxis cercana a Java —lo que facilita el aprendizaje— y un manejo eficiente de ejecuciones asíncronas [19].
 * **Flutter:** Framework utilizado junto a Dart que destaca por renderizar directamente cada píxel en pantalla mediante su propio motor gráfico, garantizando una interfaz idéntica en iOS y Android [19]. Además, proporciona una amplia biblioteca de widgets personalizables para el diseño de menús y mapas, respaldada por una comunidad activa.
 
