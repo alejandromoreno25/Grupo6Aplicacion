@@ -102,7 +102,7 @@ Para modelar la interacción funcional de **LazyTrip**, se ha elaborado el Diagr
 
 ### Diagrama de Casos de Uso UML
 
-![Diagrama de Casos de Uso - LazyTrip](./docs/diagrams/casos_de_uso.png)
+![Diagrama de Casos de Uso - LazyTrip](../docs/diagrams/casos_de_uso_lazytrip.png)
 *El diagrama de casos de uso se encuentra en `docs/diagrams/casos_de_uso_lazytrip.png`.*
 
 ---
@@ -287,7 +287,7 @@ Para el almacenamiento de datos de **LazyTrip** hemos elegido Cloud Firestore, l
 
 Además, al estar desarrollada la app en **Flutter**, usar Firebase nos permite conectar Android, iOS y escritorio a la misma base de datos en tiempo real usando un único código base.
 
-![NoSQL](assets/DiseñoNoSQL.png)
+![NoSQL](../assets/DiseñoNoSQL.png)
 
 ---
 #### 2.3.2 Definir el Modelo Lógico Documental
