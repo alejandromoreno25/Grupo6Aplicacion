@@ -12,7 +12,7 @@
 * **Fecha de Defensa:** 21/12/2026
 * **Repositorio Central de Código:** `https://github.com/alejandromoreno25/Grupo6Aplicacion`
 * **Tablero Ágil (Sprint Board):** `https://github.com/users/alejandromoreno25/projects/3/views/9`
-* **Tag de Entrega:** `v0.4.0`
+* **Tag de Entrega:** Pendiente: crear y comprobar el tag `v0.4.0` (en el repositorio solo consta `v0.3.0`).
 
 
 ---
@@ -68,13 +68,13 @@ Además de qué hace la app, hay que fijar cómo de bien lo hace. Hemos tomado c
 | ID | Categoría | Descripción del Requisito No Funcional | Métrica / Umbral Objetivo | Método de Comprobación |
 |---|---|---|---|---|
 | RNF-01 | Rendimiento | Las pantallas cargan rápido y la app nunca se queda congelada mientras lee o guarda datos (riesgo R-02 del Sprint 3). | Carga del itinerario ≤ 2 s con conexión 4G. Las llamadas a las APIs externas tienen un tiempo máximo de espera de 5 s. Todas las operaciones de datos son asíncronas. | Flutter DevTools en pestaña Performance y pruebas en un móvil real. |
-| RNF-02 | Seguridad | Toda la comunicación viaja cifrada y las contraseñas nunca se guardan en texto plano, ni en la base de datos ni en el móvil. | HTTPS / TLS 1.2 o superior. Contraseñas gestionadas por Firebase Authentication, que las guarda con *hash* [1]. Reglas de seguridad de Firestore activas. | Revisión de las reglas de Firestore con el emulador de Firebase y revisión del código (no hay contraseñas guardadas en local). |
+| RNF-02 | Seguridad | Toda la comunicación viaja cifrada y las contraseñas nunca se guardan en texto plano, ni en la base de datos ni en el móvil. | HTTPS / TLS 1.2 o superior. Contraseñas gestionadas por Firebase Authentication, que las guarda con *hash* Pendiente: comprobar y subir `firestore.rules`; las reglas de seguridad de Firestore por usuario no constan en el repositorio. | Revisión de las reglas de Firestore con el emulador de Firebase y revisión del código (no hay contraseñas guardadas en local). |
 | RNF-03 | Usabilidad y Accesibilidad | La interfaz es clara, funciona con lectores de pantalla y la puede usar una persona mayor o con poca visión. | WCAG 2.1 nivel AA [2]: contraste ≥ 4,5:1 en textos, botones de al menos 48 × 48 dp, etiquetas para TalkBack/VoiceOver y textos que se pueden ampliar hasta el 200 % sin cortarse. | Accessibility Scanner de Android, pruebas con TalkBack y *tests* de Flutter con `Semantics`. |
 | RNF-04 | Compatibilidad | La app funciona igual en los móviles más habituales. | Android 8.0 (API 26) o superior e iOS 15 o superior. Pantallas de 360 a 430 dp de ancho, sin desbordamientos. | Matriz de pruebas en emuladores de varios tamaños y en al menos un móvil real. |
 | RNF-05 | Mantenibilidad | El código está organizado por capas, documentado y revisado por otro compañero antes de entrar en `develop`. | 100 % de cambios mediante *Pull Request* aprobado. `flutter analyze` sin avisos. Cobertura de pruebas ≥ 70 % en la capa de datos. | Historial de GitHub, `flutter analyze` y `flutter test --coverage`. |
 | RNF-06 | Fiabilidad | Si algo falla, sin conexión, una API externa que no responde o devuelve un error, error del servidor, la app muestra un mensaje claro y no se cierra. | 0 cierres inesperados en las pruebas. Cada error muestra un mensaje en español y una opción de «Reintentar». | Pruebas con el modo avión activado y con repositorios falsos que simulan una API caída o lenta. |
 | RNF-07 | Localización | Toda la app está en español y usa los formatos de España. | Fechas `dd/mm/aaaa`, horas en formato de 24 h y precios en euros con coma decimal. | Revisión visual de todas las pantallas y pruebas de las funciones de formato. |
-| RNF-08 | Privacidad | Solo se piden los datos necesarios y el usuario puede borrar su cuenta y todos sus datos. | Datos personales: solo nombre y correo. Borrado completo de cuenta, viajes y fotos en un máximo de 30 días desde que se pide [3]. | Revisión del formulario de registro y prueba de borrado de cuenta. |
+| RNF-08 | Privacidad | Solo se piden los datos necesarios y el usuario puede borrar su cuenta y todos sus datos. | Datos personales: solo nombre y correo. Borrado completo de cuenta, viajes y fotos en un máximo de 30 días desde que se pide [3. | Revisión del formulario de registro y prueba de borrado de cuenta. |
 
 
 ## 1.4. Reglas de negocio
@@ -104,7 +104,7 @@ Para modelar la interacción funcional de **LazyTrip**, se ha elaborado el Diagr
 ### Diagrama de Casos de Uso UML
 
 ![Diagrama de Casos de Uso - LazyTrip](./docs/diagrams/casos_de_uso.png)
-*(AQUI VAN LOS UML CON ELACE A LA CARPETA DONDE SE GUARDARAN).*
+*El diagrama de casos de uso se encuentra en `docs/diagrams/casos_de_uso_lazytrip.png`.*
 
 ---
 
@@ -225,9 +225,15 @@ La siguiente matriz vincula cada requisito funcional y no funcional con las hist
 ---
 
 ## 2. Diseño de la Solución
-*(Nota: Todos los diagramas de este bloque deben estar en alta calidad SVG/PNG y versionados en `/docs/architecture/`).*
+*(Nota: Todos los diagramas de este bloque deben estar en alta calidad SVG/PNG y versionados en `/docs/diagrams/`).*
 
 ## 2.1. Visión general de la arquitectura
+
+La figura siguiente resume la organización del sistema por capas. Las pantallas recogen la interacción con el usuario. El Provider mantiene el estado compartido de la sesión y del viaje. La lógica de negocio aplica las reglas del itinerario y del presupuesto. Los repositorios y modelos separan el acceso a datos del resto de la aplicación. Firebase (Auth, Firestore y Storage) y las APIs externas forman la arquitectura objetivo. En el estado actual, parte de los datos procede de un mock JSON local, por lo que esa parte no debe presentarse como persistencia definitiva.
+
+![UML de arquitectura y componentes de LazyTrip](../docs/diagrams/arquitectura-componentes-sprint4.png)
+
+*Figura 1. Arquitectura y componentes de LazyTrip. Se distingue la arquitectura objetivo (Firebase y APIs) del estado actual (mock JSON).*
 
 * **Capa de presentación (Cliente):** Aplicación multiplataforma (Android / Web SPA) que implementa la interfaz de usuario, el asistente de creación de viajes en dos pasos, el motor local de validación de reglas de negocio (`ViajeValidator`), el cálculo dinámico de presupuestos y la generación local de documentos **PDF** para consulta *offline*.
 * **Capa de servicios backend (Firebase BaaS):**
@@ -262,36 +268,36 @@ Correspondencia entre los módulos lógicos y la estructura de carpetas del repo
 | **Datos** | Repositories & Models | `lib/data/repositories/`, `lib/data/models/` | Abstracción del acceso a datos, mapeo de entidades y comunicación con la base de datos/API. | SGBD / SDK Cliente |
 
 #### 2.2.3. Comunicación entre Componentes
-* **Protocolos y formatos:** `[Especificar protocolo HTTPS/REST o SDK sobre TLS, intercambio en JSON UTF-8, manejo de Futures/Streams]`.
-* **Convenciones de rutas / operaciones y códigos de estado:** `[Detallar endpoints /api/v1/... y verbos GET, POST, PUT/PATCH, DELETE con códigos 200, 201, 204, 400, 401, 403, 404, 409, 500, o contratos de métodos del repositorio]`.
+* **Protocolos y formatos:** `Pendiente: especificar protocolo HTTPS/REST o SDK sobre TLS, intercambio en JSON UTF-8, manejo de Futures/Streams]`.
+* **Convenciones de rutas / operaciones y códigos de estado:** `Pendiente: detallar endpoints /api/v1/... y verbos GET, POST, PUT/PATCH, DELETE con códigos 200, 201, 204, 400, 401, 403, 404, 409, 500, o contratos de métodos del repositorio]`.
 * **Flujos petición-respuesta (Diagramas de Secuencia UML):**
   1. *Flujo crítico 1 (Autenticación / Inicio de sesión):*
-     `![Diagrama de Secuencia - Autenticación](./docs/architecture/secuencia_auth.png)`
+     `Pendiente: diagrama de secuencia de autenticación.`
   2. *Flujo crítico 2 (Operación transaccional principal - Creación/Guardado de Viaje):*
-     `![Diagrama de Secuencia - Creación de Viaje](./docs/architecture/secuencia_viaje.png)`
+     `Pendiente: diagrama de secuencia de creación de viaje.`
 
 ### 2.3. Diseño de la Base de Datos
 
 #### 2.3.1. Modelo Conceptual
-*(Incluir el Diagrama Entidad-Relación (E/R) si es SQL o el Árbol Jerárquico de Documentos si es NoSQL, indicando entidades, atributos clave y cardinalidades `1:1`, `1:N`, `N:M`).*
-`![Modelo Conceptual E/R](./docs/architecture/modelo_conceptual.png)`
+*Pendiente: diagrama de clases/entidades (E/R o árbol de documentos), con entidades, atributos clave y cardinalidades.*
+`Pendiente: diagrama de clases/entidades (modelo conceptual).`
 
 #### 2.3.2. Modelo Lógico
-*(Si es relacional: esquema normalizado hasta 3FN detallando PK, FK, tablas intermedias para `N:M` y reglas `ON DELETE RESTRICT / CASCADE / SET NULL`. Si incorpora NoSQL: diseño de colecciones/subcolecciones y justificación según patrón de lectura/escritura).*
-`![Modelo Lógico](./docs/architecture/modelo_logico.png)`
+*Pendiente: completar el modelo lógico (tablas, claves y restricciones) o, si es NoSQL, las colecciones y documentos.*
+`Pendiente: modelo lógico de datos.`
 
 * **Detalle de relaciones / colecciones:**
-  * `[Tabla/Colección 1]`: `[Descripción de claves PK/FK o estructura anidada]`
-  * `[Tabla/Colección 2]`: `[Descripción de claves PK/FK o estructura anidada]`
+  * `Pendiente: tabla/colección 1`: `Pendiente: descripción de claves PK/FK o estructura anidada`
+  * `Pendiente: tabla/colección 2`: `Pendiente: descripción de claves PK/FK o estructura anidada`
 
 #### 2.3.3. Modelo Físico
-* **SGBD seleccionado y versión:** `[Ej. PostgreSQL 16 / MySQL 8.x / Firebase Firestore + DDL SQL de respaldo en /database/schema.sql]`.
-* **Script DDL Versionado:** Disponible y ejecutable sin errores en [`/database/schema.sql`](./database/schema.sql).
+* **SGBD seleccionado y versión:** `Pendiente: ejemplo: PostgreSQL 16 / MySQL 8.x / Firebase Firestore + DDL SQL de respaldo en /database/schema.sql]`.
+* **Script DDL Versionado:** Pendiente: subir y comprobar el script DDL en [`/database/schema.sql`](./database/schema.sql).
 * **Decisiones físicas clave (índices, restricciones y tipos):**
-  * `[Explicar índices creados en claves ajenas y campos de búsqueda frecuente, restricciones CHECK/UNIQUE/NOT NULL y codificación UTF-8]`.
+  * `Pendiente: explicar índices creados en claves ajenas y campos de búsqueda frecuente, restricciones CHECK/UNIQUE/NOT NULL y codificación UTF-8]`.
 
 #### 2.3.4. Diccionario de Datos
-*(Asegurar coincidencia al 100% con `/database/schema.sql` y los modelos del proyecto).*
+*Pendiente: asegurar la coincidencia entre el modelo de datos y los modelos del proyecto.*
 
 ##### Entidad / Tabla: `users` (Usuarios)
 * **Data Owner / Responsable:** Módulo de Acceso y Perfil (`USR-02` / `USR-03`).
@@ -307,13 +313,13 @@ Correspondencia entre los módulos lógicos y la estructura de carpetas del repo
 | `created_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` | `NOT NULL` | Marca temporal de creación de la cuenta. |
 
 ##### Entidad / Tabla: `trips` (Viajes)
-*(Repetir la tabla anterior para `trips`, `itinerary_days`, `activities`, `expenses`, etc., documentando cada campo, tipo, nulabilidad, claves y regla de negocio).*
+*Pendiente: completar la tabla de trazabilidad por módulo.*
 
 ### 2.4. Diseño de Seguridad
 
 #### 2.4.1. Autenticación y Autorización
-* **Mecanismo de autenticación:** `[Describir gestión de tokens JWT / sesiones seguras con expiración o Firebase Auth]`.
-* **Almacenamiento de credenciales:** `[Especificar algoritmo de hashing adaptativo con salt —bcrypt / Argon2id— o delegación en proveedor seguro]`.
+* **Mecanismo de autenticación:** `Pendiente: describir gestión de tokens JWT / sesiones seguras con expiración o Firebase Auth]`.
+* **Almacenamiento de credenciales:** `Pendiente: especificar algoritmo de hashing adaptativo con salt —bcrypt / Argon2id— o delegación en proveedor seguro]`.
 * **Control de acceso basado en roles (Matriz RBAC):**
 
 | Recurso / Entidad | USR-01 (Invitado) | USR-02 (Viajero Registrado) | USR-03 (Administrador) |
@@ -324,13 +330,13 @@ Correspondencia entre los módulos lógicos y la estructura de carpetas del repo
 | Itinerarios y Gastos | Sin acceso | `CRUD` (Si pertenece al viaje) | `CRUD` |
 
 #### 2.4.2. Protección de Datos
-* **Cumplimiento normativo (RGPD / LOPDGDD):** `[Explicar minimización de datos personales recogidos, derecho de supresión/borrado de cuenta y consentimiento explícito en el registro]`.
+* **Cumplimiento normativo (RGPD / LOPDGDD):** `Pendiente: explicar minimización de datos personales recogidos, derecho de supresión/borrado de cuenta y consentimiento explícito en el registro]`.
 * **Cifrado y gestión de secretos:** Todo el tráfico viaja cifrado bajo `HTTPS/TLS`. Queda estrictamente prohibido subir claves API, certificados o ficheros `.env` al repositorio (se incluye únicamente `.env.example` con variables vacías).
-* **Copias de seguridad:** `[Describir estrategia de respaldo automático / exportación periódica de la base de datos]`.
+* **Copias de seguridad:** `Pendiente: describir estrategia de respaldo automático / exportación periódica de la base de datos]`.
 
 #### 2.4.3. Gestión de Errores y Validaciones
 * **Validación en doble capa:** Validación inmediata en cliente mediante los `Validators` de Flutter (UX) y validación estricta obligatoria en servidor/reglas de seguridad antes de persistir datos.
-* **Mitigación de vulnerabilidades comunes (OWASP):** `[Describir uso de consultas parametrizadas/ORM contra SQL Injection, saneamiento de entradas contra XSS, rate limiting y control de acceso en servidor]`.
+* **Mitigación de vulnerabilidades comunes (OWASP):** `Pendiente: describir uso de consultas parametrizadas/ORM contra SQL Injection, saneamiento de entradas contra XSS, rate limiting y control de acceso en servidor]`.
 * **Formato homogéneo de errores:** Todas las excepciones controladas devuelven una estructura JSON estandarizada sin exponer *stack traces* ni detalles internos del servidor:
   ```json
   {
@@ -343,16 +349,18 @@ Correspondencia entre los módulos lógicos y la estructura de carpetas del repo
   ```
 
 ### 2.5. Diseño de Integraciones y APIs Externas
-*(Si no se consumen APIs externas en esta fase, justificarlo explícitamente aquí. Si se consumen, rellenar la tabla).*
+*Pendiente: completar la tabla de integraciones externas..*
 
 | Servicio / API Externa | Propósito en el Proyecto | Protocolo y Autenticación | Límites / Cuotas | Gestión de Fallos y Fallback |
 | :--- | :--- | :--- | :--- | :--- |
-| `[Ej. API Geocodificación / Mapas]` | `[Obtener coordenadas y direcciones de destinos]` | `REST HTTPS / API Key en cabecera (.env)` | `[Ej. 1.000 req/día]` | `Timeout de 5s, reintento controlado y entrada manual sin bloquear la app.` |
+| `Pendiente: ejemplo: API Geocodificación / Mapas]` | `Pendiente: obtener coordenadas y direcciones de destinos]` | `REST HTTPS / API Key en cabecera (.env)` | `Pendiente: ejemplo: 1.000 req/día]` | `Timeout de 5s, reintento controlado y entrada manual sin bloquear la app.` |
 
 ---
 
 ## 3. Gestión Operativa y Verificación de Calidad (DoD)
-Checklist de verificación de la **Definition of Done (DoD)** del Sprint 4 antes del cierre y etiquetado `v0.4.0`:
+
+Pendiente: estrategia de pruebas (tipos de prueba, casos previstos y evidencia de ejecución). Los casos previstos en la matriz de trazabilidad no sustituyen esa estrategia.
+Checklist de verificación de la **Definition of Done (DoD)** del Sprint 4 antes del cierre y del etiquetado `v0.4.0` (pendiente de crear y comprobar). La lista se deja sin marcar, pendiente de verificación con evidencia:
 
 * [ ] **Trazabilidad completa:** Cada requisito funcional (`RF-XX`) tiene al menos una Historia de Usuario asociada y reflejo en la Matriz de Trazabilidad.
 * [ ] **Coherencia arquitectónica:** Todos los diagramas (Casos de Uso, Arquitectura C4, Secuencia, E/R y Modelo Lógico) son legibles, coherentes entre sí y están versionados en `/docs/`.
@@ -364,4 +372,4 @@ Checklist de verificación de la **Definition of Done (DoD)** del Sprint 4 antes
 
 ## Referencias
 * `[1]` Real Decreto 405/2023 — Módulo 0492 (Proyecto Intermodular de Desarrollo de Aplicaciones Multiplataforma).
-* `[2]` `[Añadir referencias bibliográficas o documentación oficial utilizada en el Sprint 4]`.
+* `[2]` `Pendiente: añadir referencias bibliográficas o documentación oficial utilizada en el Sprint 4]`.
