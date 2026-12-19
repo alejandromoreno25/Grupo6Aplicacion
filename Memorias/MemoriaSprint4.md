@@ -12,7 +12,6 @@
 * **Fecha de Defensa:** 21/12/2026
 * **Repositorio Central de Código:** `https://github.com/alejandromoreno25/Grupo6Aplicacion`
 * **Tablero Ágil (Sprint Board):** `https://github.com/users/alejandromoreno25/projects/3/views/9`
-* **Tag de Entrega:** Pendiente: crear y comprobar el tag `v0.4.0` (en el repositorio solo consta `v0.3.0`).
 
 
 ---
@@ -225,7 +224,6 @@ La siguiente matriz vincula cada requisito funcional y no funcional con las hist
 ---
 
 ## 2. Diseño de la Solución
-*(Nota: Todos los diagramas de este bloque deben estar en alta calidad SVG/PNG y versionados en `/docs/diagrams/`).*
 
 ## 2.1. Visión general de la arquitectura
 
@@ -243,12 +241,10 @@ La figura siguiente resume la organización del sistema por capas. Las pantallas
 * **Capa de integraciones externas (`SYS-01`):** Conexión directa mediante HTTPS desde el cliente hacia servicios de terceros con límite de espera (*timeout*) de 5 segundos: API de alojamientos (con filtrado de accesibilidad), API de lugares/restaurantes cercanos y lanzamiento de rutas en **Google Maps**.
 * **Entorno de ejecución y despliegue:** El código fuente y la documentación técnica se gestionan en GitHub mediante flujo GitFlow (`develop` / `main`), integrando las reglas de seguridad de Firestore y configuración de entorno mediante variables seguras sin exponer claves privadas en el repositorio.
 
----
-
 
 ### 2.2. Arquitectura Software
-
-## 2.2.1. Patrón arquitectónico utilizado
+---
+#### 2.2.1. Patrón arquitectónico utilizado
 
 1. **Adecuación al tamaño del equipo (5 personas) y plazos del proyecto:** Al desacoplar las vistas de la lógica de estado y del acceso a Firebase, los 5 integrantes pueden trabajar de forma concurrente en los distintos módulos funcionales (Acceso, Asistente Paso 1-2, Itinerario Diario y Diario/Exportación PDF) sin colisiones de código y con facilidad para probar validaciones de negocio de forma aislada.
 2. **Separación de responsabilidades:**
@@ -276,45 +272,160 @@ Correspondencia entre los módulos lógicos y la estructura de carpetas del repo
   2. *Flujo crítico 2 (Operación transaccional principal - Creación/Guardado de Viaje):*
      `Pendiente: diagrama de secuencia de creación de viaje.`
 
-### 2.3. Diseño de la Base de Datos
+### 2.3 Base De Datos
+---
+#### 2.3.1 Diseñar el Modelo Conceptual De La Base De Datos
 
-#### 2.3.1. Modelo Conceptual
-*Pendiente: diagrama de clases/entidades (E/R o árbol de documentos), con entidades, atributos clave y cardinalidades.*
-`Pendiente: diagrama de clases/entidades (modelo conceptual).`
+En nuestro proyecto utilizamos **Cloud Firestore**, que es una base de datos NoSQL orientada a documentos. Su funcionamiento se basa en dos conceptos principales:
 
-#### 2.3.2. Modelo Lógico
-*Pendiente: completar el modelo lógico (tablas, claves y restricciones) o, si es NoSQL, las colecciones y documentos.*
-`Pendiente: modelo lógico de datos.`
+- **Colecciones:** Son contenedores que agrupan elementos del mismo tipo, como si fueran carpetas en las que dentro tienen documentos con los datos.
+- **Documentos:** Son cada uno de los registros concretos dentro de una colección. Los documentos funcionan en un formato clave-valor muy parecido a un archivo JSON. Además, son flexibles: un documento puede tener campos que otro documento de la misma colección no tiene, permitiendo añadir información específica según las necesidades de cada registro.
 
-* **Detalle de relaciones / colecciones:**
-  * `Pendiente: tabla/colección 1`: `Pendiente: descripción de claves PK/FK o estructura anidada`
-  * `Pendiente: tabla/colección 2`: `Pendiente: descripción de claves PK/FK o estructura anidada`
+La idea principal detrás de NoSQL es modelar los datos pensando en cómo los va a leer la aplicación. En lugar de dividirlo todo en muchas tablas para evitar repetir datos, en Firestore agrupamos la información de forma que, cuando el usuario abre una pantalla, la app pueda traer todo lo que necesita en el menor número de lecturas posible, logrando así una aplicación mucho más rápida y eficiente.
 
-#### 2.3.3. Modelo Físico
-* **SGBD seleccionado y versión:** `Pendiente: ejemplo: PostgreSQL 16 / MySQL 8.x / Firebase Firestore + DDL SQL de respaldo en /database/schema.sql]`.
-* **Script DDL Versionado:** Pendiente: subir y comprobar el script DDL en [`/database/schema.sql`](./database/schema.sql).
-* **Decisiones físicas clave (índices, restricciones y tipos):**
-  * `Pendiente: explicar índices creados en claves ajenas y campos de búsqueda frecuente, restricciones CHECK/UNIQUE/NOT NULL y codificación UTF-8]`.
+Para el almacenamiento de datos de **LazyTrip** hemos elegido Cloud Firestore, la base de datos NoSQL orientada a documentos de Firebase. Para comenzar, organizamos la información en colecciones, documentos y subcolecciones pensando siempre en cómo la aplicación va a leer y mostrar esos datos en pantalla.
 
-#### 2.3.4. Diccionario de Datos
-*Pendiente: asegurar la coincidencia entre el modelo de datos y los modelos del proyecto.*
+Además, al estar desarrollada la app en **Flutter**, usar Firebase nos permite conectar Android, iOS y escritorio a la misma base de datos en tiempo real usando un único código base.
 
-##### Entidad / Tabla: `users` (Usuarios)
-* **Data Owner / Responsable:** Módulo de Acceso y Perfil (`USR-02` / `USR-03`).
-* **Descripción de negocio:** Almacena los datos identificativos y preferencias de los usuarios registrados en LazyTrip.
+![NoSQL](assets/DiseñoNoSQL.png)
 
-| Campo / Columna | Tipo de Dato | Nulable | Valor por Defecto | Restricciones / Claves | Descripción de Negocio y Reglas de Uso |
-| :--- | :--- | :---: | :---: | :--- | :--- |
-| `id` / `uid` | `VARCHAR(36)` / `UUID` | NO | - | **PK** | Identificador único e inmutable del usuario. |
-| `email` | `VARCHAR(255)` | NO | - | **UNIQUE**, `NOT NULL` | Correo electrónico de acceso (cumple `RN-01`). |
-| `display_name` | `VARCHAR(100)` | NO | - | `NOT NULL` | Nombre visible del viajero en la interfaz. |
-| `password_hash` | `VARCHAR(255)` | NO | - | `NOT NULL` | Hash criptográfico de la contraseña (nunca texto plano). |
-| `role` | `VARCHAR(20)` | NO | `'USER'` | `CHECK (role IN ('USER', 'ADMIN'))` | Perfil de permisos RBAC asociado al usuario. |
-| `created_at` | `TIMESTAMP` | NO | `CURRENT_TIMESTAMP` | `NOT NULL` | Marca temporal de creación de la cuenta. |
+---
+#### 2.3.2 Definir el Modelo Lógico Documental
 
-##### Entidad / Tabla: `trips` (Viajes)
-*Pendiente: completar la tabla de trazabilidad por módulo.*
+Siguiendo los patrones de lectura y escritura de la aplicación:
 
+- El acceso principal es por clave-valor; aunque recuperamos usuarios por su `uid`, la aplicación necesita realizar consultas filtradas por campos como todos los viajes de un usuario.
+- Los datos son jerárquicos: un viaje es una entidad jerárquica que contiene un alojamiento obligatorio, se divide en varios días y cada día contiene múltiples actividades. Además, cuando el usuario abre la pantalla de un viaje, la aplicación necesita leer toda esa información agrupada por entidad de forma rápida.
+- Las relaciones entre entidades son estrictamente jerárquicas y lineales.
+
+**Diseño de colecciones y documentos**
+
+- **Colección `usuarios`**
+  - Guardaremos los datos básicos de cada persona en una colección raíz llamada `usuarios`, usando como identificador de cada documento el propio `uid` que genera Firebase Authentication.
+  - Usaremos el campo `nombre_usuario` para mostrarlo en la interfaz, el campo `email` para identificar la cuenta, el campo `rol` para controlar los permisos dentro de la app (`usuario` o `administrador`) y `creado_en` de tipo `Timestamp` para llevar el registro de cuándo se dio de alta.
+  - En lugar de guardar contraseñas nosotros mismos (lo cual sería un riesgo de seguridad), dejaremos que **Firebase Authentication** gestione el inicio de sesión y el cifrado de credenciales de forma segura.
+
+- **Colección `viajes`**
+  - Los viajes irán en otra colección raíz llamada `viajes` para que sea mucho más sencillo hacer consultas globales, filtrar viajes por usuario o incluso compartir viajes entre varios usuarios en el futuro.
+  - Usaremos el campo `usuarioId` para vincular cada viaje con su dueño en la colección `usuarios`.
+  - Para guardar el destino usaremos `destino_nombre` y un campo `destino_ubicacion` de tipo `GeoPoint` que guarda la latitud y longitud juntas. Esto está diseñado así para evitar confusiones con ciudades que tienen el mismo nombre en distintos países (como Córdoba en España frente a Córdoba en Argentina): la app consultará la API de Google Maps y guardará las coordenadas exactas en Firestore. Así no tendremos que llamar a la API cada vez que el usuario abra su viaje.
+  - En lugar de tener fecha y hora en campos separados como en SQL, usaremos `fecha_llegada` y `fecha_salida` de tipo `Timestamp`, ya que en Firestore este tipo de dato ya almacena tanto el día como la hora exacta.
+  - También guardaremos `num_viajeros`, `presupuesto_persona` y `estilo_viaje` para personalizar las recomendaciones del itinerario.
+
+- **Objeto `alojamiento`**
+  - Será un campo obligatorio de tipo Mapa (objeto) llamado `alojamiento` dentro del propio documento de cada viaje, ya que todo viaje cuenta siempre con un alojamiento asignado en formato clave-valor.
+  - Dentro de ese objeto guardaremos `bookingHotel_id` para identificarlo en la API de Booking.com, `nombreHotel`, `precioTotal` y `url_booking`. De este modo, cuando la app descargue la información de un viaje, ya se trae los datos del hotel en una única lectura, ahorrando peticiones a Firebase y haciendo que la pantalla cargue al instante.
+
+- **Subcolección `dias`**
+  - Como un viaje se divide en varios días, crearemos una subcolección llamada `dias` dentro de cada documento de `viajes`.
+  - Cada documento representará un día concreto del itinerario con el campo `numero_dia` para poder ordenarlos fácilmente en pantalla, y `fecha_concreta` de tipo `Timestamp` para mostrar el día del calendario correspondiente.
+
+- **Subcolección `actividades`**
+  - Dentro de cada día crearemos otra subcolección llamada `actividades`. Esto nos permite tener tantos planes como quiera el usuario sin que el documento principal del viaje se vuelva demasiado pesado.
+  - Guardaremos el campo `googlePlace_id` (el identificador único que nos devuelve la API de Google Places), `nombreLugar` para mostrarlo en la tarjeta de la app y `costeMedio` para poder calcular el gasto total del viaje.
+  - De nuevo, para la localización usaremos el tipo nativo `GeoPoint` en el campo `ubicacion` con las coordenadas exactas que nos dé Google Maps, lo que nos permitirá pintar las paradas en el mapa sin repetir llamadas a la API.
+  - Por último, usaremos el campo `numRutaItinerario` (número) para guardar el orden en el que el usuario debe visitar cada sitio ese día.
+---
+#### 2.3.3 Modelo Físico
+
+**1. Configuración y ubicación del entorno**
+
+La base de datos se ha creado en **modo producción** y en la ubicación multi-región **`eur3` (Europa)**. Esta decisión se toma por tres motivos principales: primero, para que los datos viajen más rápido y haya menos latencia para los usuarios; segundo, porque tener los servidores en Europa permite cumplir con el **Reglamento General de Protección de Datos (RGPD)**; y tercero, porque al delegar el inicio de sesión en **Firebase Authentication** no es necesario guardar contraseñas en nuestra base de datos, aumentando la seguridad del sistema.
+
+**2. Equivalente al esquema y reglas de seguridad**
+
+Como Firestore es una base de datos NoSQL sin esquema rígido, no se utiliza un archivo SQL tradicional para crear tablas vacías, sino que las colecciones se crean automáticamente cuando la aplicación guarda el primer dato.
+
+Para sustituir ese control de estructura y permisos que en SQL darían las sentencias de creación y restricciones, se ha configurado y publicado un archivo de **reglas de seguridad** en el servidor. Este archivo actúa como un filtro obligatorio antes de cualquier lectura o escritura y resuelve tres cosas clave:
+
+- **Control de los tres tipos de usuario:**
+  - **Administrador:** Tiene un campo de rol marcado como `administrador` en su perfil, lo que le da permiso total para leer y modificar datos cuando sea necesario para tareas de gestión o soporte.
+  - **Usuario registrado:** Solo puede ver, crear, editar y borrar su propio perfil y los viajes que le pertenecen, impidiendo que un usuario acceda a la información de otro.
+  - **Usuario invitado:** No guarda absolutamente nada en la base de datos. Al no tener sesión iniciada, las reglas de seguridad le bloquean por completo cualquier acceso a Firestore. Su única función es generar y descargar el itinerario en PDF, que se ejecuta directamente en la memoria del dispositivo en la app. Se ha hecho así para no llenar la base de datos con registros temporales que no se van a reutilizar, ahorrar costes y reducir riesgos de seguridad.
+
+**3. Organización física de los datos**
+
+- **Raíz y contenedores:** La base de datos se organiza en dos colecciones principales en la raíz: `usuarios` (para los perfiles de registrados y administradores) y `viajes` (para los itinerarios guardados). Dentro de cada documento de viaje cuelgan dos niveles de subcolecciones: los `dias` del itinerario y, dentro de cada día, sus `actividades`.
+- **Claves e identificadores:** Cada documento de usuario utiliza como clave principal el identificador único que genera Firebase Authentication al registrarse. Por su parte, los viajes utilizan un identificador automático creado por Firestore y guardan en su interior la referencia al identificador del usuario propietario para poder relacionarlos. El reparto de carga y la escalabilidad horizontal los gestiona Firestore de forma automática dentro de la región europea.
+---
+#### 2.3.4 Diccionario de datos
+
+En una base de datos NoSQL como **Cloud Firestore**, no existe un archivo que obligue a todas las tablas a tener siempre las mismas columnas. Por eso, el diccionario de datos funciona como el manual de referencia oficial para todo el equipo.
+
+**1. Colección raíz: `usuarios`**
+
+- **Ruta:** `/usuarios/{userId}`
+- **Clave principal:** `userId` (coincide con el `uid` que genera Firebase Authentication).
+- **Responsable del dato (Data Owner):** El propio usuario registrado (para sus datos personales) y el Administrador (para la gestión del campo `rol`).
+- **Nota de negocio:** Los usuarios invitados no generan ningún documento en esta colección; solo se registran aquí los usuarios registrados y los administradores.
+
+| Campo | Tipo físico | Obligatorio | Definición de negocio / Origen / Reglas de uso |
+| :--- | :--- | :--- | :--- |
+| `userId` (ID doc) | `String` | Sí | Identificador único del usuario generado por Firebase Auth. Se usa como clave de enlace con sus viajes. |
+| `nombre` | `String` | Sí | Nombre o alias que introduce el usuario en el formulario de registro para personalizar la app. |
+| `email` | `String` | Sí | Correo electrónico usado para iniciar sesión en Firebase Auth (copiado para mostrarlo en el perfil). |
+| `rol` | `String` | Sí | Nivel de permisos del usuario. Valores permitidos: `"user"` (por defecto al registrarse) o `"admin"`. Define el acceso en las reglas de seguridad. |
+| `fecha_registro` | `Timestamp` | Sí | Fecha y hora exacta en la que se creó la cuenta, generada por el servidor (`serverTimestamp()`). |
+
+**2. Colección raíz: `viajes`**
+
+- **Ruta:** `/viajes/{viajeId}`
+- **Clave principal:** `viajeId` (ID automático generado por Firestore).
+- **Clave de referencia / ordenación:** `usuarioId` (referencia al dueño) y `fecha_llegada` (usadas en el índice compuesto).
+- **Responsable del dato (Data Owner):** El usuario registrado propietario del viaje (`usuarioId`).
+
+| Campo | Tipo físico | Obligatorio | Definición de negocio / Origen / Reglas de uso |
+| :--- | :--- | :--- | :--- |
+| `viajeId` (ID doc) | `String` | Sí | Identificador único automático del itinerario en Firestore. |
+| `usuarioId` | `String` | Sí | Clave de referencia hacia `/usuarios/{userId}`. Validado por las reglas de seguridad para que coincida con quien crea el viaje. |
+| `destino` | `String` | Sí | Ciudad o lugar principal del viaje elegido por el usuario (ej. `"Roma"`). |
+| `fecha_llegada` | `Timestamp` | Sí | Fecha de inicio del viaje. Se usa en el índice compuesto para ordenar la pantalla "Mis viajes" del más reciente al más antiguo. |
+| `fecha_salida` | `Timestamp` | Sí | Fecha de finalización del viaje. Debe ser posterior o igual a `fecha_llegada`. |
+| `alojamiento` | `Map` | Sí | Subdocumento embebido (1:1 obligatorio) con los datos del hotel principal (ver subsección siguiente). |
+
+**Subdocumento: `alojamiento` (dentro de `viajes`)**
+
+Se guarda directamente dentro del documento del viaje en lugar de crear una colección `alojamientos` aparte. Así, cuando el usuario abre un viaje, la app descarga el viaje y su hotel en una sola lectura (ahorrando costes y tiempo de carga). Además, las reglas de seguridad (`firestore.rules`) obligan a que existan estas 4 claves:
+
+| Campo | Tipo físico | Obligatorio | Definición de negocio / Origen / Reglas de uso |
+| :--- | :--- | :--- | :--- |
+| `idHotel` | `String` | Sí | Identificador único del alojamiento devuelto por la API externa o catálogo de hoteles. |
+| `nombreHotel` | `String` | Sí | Nombre comercial del hotel que se muestra al usuario en el itinerario y en el PDF. |
+| `precio` | `Number` | Sí | Precio total o por noche estimado del alojamiento (en euros). |
+| `url` | `String` | Sí | Enlace externo a la página de reserva o información del hotel. |
+
+**3. Subcolección: `dias`**
+
+- **Ruta:** `/viajes/{viajeId}/dias/{diaId}`
+- **Clave principal:** `diaId` (ID automático generado por Firestore).
+- **Motivo estructural:** Se separa como subcolección en lugar de meter un array gigante dentro de `viajes` para poder editar o consultar un día suelto sin reescribir todo el viaje y evitar el límite de 1 MB por documento.
+- **Responsable del dato (Data Owner):** El propietario del documento padre `viajes/{viajeId}`.
+
+| Campo | Tipo físico | Obligatorio | Definición de negocio / Origen / Reglas de uso |
+| :--- | :--- | :--- | :--- |
+| `diaId` (ID doc) | `String` | Sí | Identificador único automático del día dentro del viaje. |
+| `numero` | `Number` | Sí | Número secuencial del día (`1`, `2`, `3`...) usado para ordenar el itinerario cronológicamente. |
+| `titulo` | `String` | No | Resumen o temática opcional del día (ej. `"Centro histórico"`). |
+
+**4. Subcolección: `actividades`**
+
+- **Ruta:** `/viajes/{viajeId}/dias/{diaId}/actividades/{actividadId}`
+- **Clave principal:** `actividadId` (ID automático generado por Firestore).
+- **Motivo estructural:** Permite añadir, reordenar o borrar una actividad concreta de un día sin tocar el resto del itinerario.
+- **Responsable del dato (Data Owner):** El propietario del documento raíz `viajes/{viajeId}`.
+
+| Campo | Tipo físico | Obligatorio | Definición de negocio / Origen / Reglas de uso |
+| :--- | :--- | :--- | :--- |
+| `actividadId` (ID doc) | `String` | Sí | Identificador único automático de la actividad. |
+| `nombre` | `String` | Sí | Nombre o descripción breve de la visita o plan (ej. `"Visita al Coliseo"`). |
+| `hora` | `String` | Sí | Hora prevista en formato `HH:mm` (ej. `"09:30"`) para mostrar en la agenda y en el PDF. |
+| `orden` | `Number` | Sí | Posición numérica (`1`, `2`, `3`...) dentro del día para mantener el orden exacto de la ruta. |
+
+**5. Resumen de convenciones, esquema evolutivo y redundancia**
+
+- **Convenciones de nombres:** Se emplea `camelCase` para identificadores y referencias (`usuarioId`, `idHotel`, `nombreHotel`) y `snake_case` para fechas (`fecha_llegada`, `fecha_salida`, `fecha_registro`), respetando la estructura exacta definida en las reglas de seguridad.
+- **Redundancia intencional:** El único dato duplicado de forma consciente es el `email` (que ya vive en Firebase Authentication y se replica en `/usuarios/{userId}`) para poder mostrarlo en la interfaz y en vistas de administración sin tener que consultar servicios externos.
+- **Evolución del esquema (versionado):** Si en futuras versiones de **LazyTrip** se añaden nuevos campos opcionales (por ejemplo, presupuesto en `viajes` o notas en `actividades`), no será necesario migrar los documentos antiguos; la aplicación en Flutter gestionará su ausencia asignando valores por defecto de forma segura.
 ### 2.4. Diseño de Seguridad
 
 #### 2.4.1. Autenticación y Autorización
