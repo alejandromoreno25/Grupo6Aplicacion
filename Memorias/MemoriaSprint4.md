@@ -263,14 +263,90 @@ Correspondencia entre los módulos lógicos y la estructura de carpetas del repo
 | **Negocio** | Validators & Services | `lib/data/validators/` | Aplicación de reglas de negocio (`RN-XX`), saneamiento y validación previa a persistencia. | Models |
 | **Datos** | Repositories & Models | `lib/data/repositories/`, `lib/data/models/` | Abstracción del acceso a datos, mapeo de entidades y comunicación con la base de datos/API. | SGBD / SDK Cliente |
 
-#### 2.2.3. Comunicación entre Componentes
-* **Protocolos y formatos:** `Pendiente: especificar protocolo HTTPS/REST o SDK sobre TLS, intercambio en JSON UTF-8, manejo de Futures/Streams]`.
-* **Convenciones de rutas / operaciones y códigos de estado:** `Pendiente: detallar endpoints /api/v1/... y verbos GET, POST, PUT/PATCH, DELETE con códigos 200, 201, 204, 400, 401, 403, 404, 409, 500, o contratos de métodos del repositorio]`.
-* **Flujos petición-respuesta (Diagramas de Secuencia UML):**
-  1. *Flujo crítico 1 (Autenticación / Inicio de sesión):*
-     `Pendiente: diagrama de secuencia de autenticación.`
-  2. *Flujo crítico 2 (Operación transaccional principal - Creación/Guardado de Viaje):*
-     `Pendiente: diagrama de secuencia de creación de viaje.`
+### 2.2.3. Comunicación entre Componentes
+
+- **Protocolos y formatos:**
+  - **Componentes de interfaz de escritorio (`CampoCalendario`, `CampoReloj` y `BotonDescargaInforme` en Java/Swing):** La comunicación entre la vista (`VistaResumen` y formularios de configuración) y los componentes reutilizables se realiza en memoria dentro de la misma máquina virtual de Java (JVM), sin sobrecarga de red. El intercambio de datos se efectúa mediante **invocación directa de métodos, eventos de AWT/Swing (`ActionListener`, `PropertyChangeListener`) y expresiones lambda (`Supplier<byte[]>`)**. Los datos de fecha y hora se encapsulan como objetos tipados (`Date` / `LocalTime` en formato 24 h), mientras que los informes generados por JasperReports se transfieren como un flujo binario en memoria (`byte[]`) codificado en formato PDF y las plantillas fuente (`.jrxml`) se leen en XML UTF-8.
+  - **Componente móvil/multiplataforma (`BotonDeshacerActividad` en Flutter/Dart):** A nivel de interfaz, la comunicación con la pantalla de itinerarios se realiza mediante **callbacks asíncronos/síncronos (`VoidCallback? onDeshacer`)** y gestión de estado local (`setState`). Cuando la eliminación persiste cambios en la nube (**Cloud Firestore**), la comunicación utiliza el **SDK oficial de Firebase sobre HTTPS/TLS** (con soporte de **gRPC** interno), intercambiando documentos en **JSON UTF-8** y gestionando la asincronía mediante **`Future<void>`** (operación puntual de borrado) y **`Stream`** (actualización reactiva en tiempo real del listado de actividades).
+
+- **Convenciones de rutas / operaciones y códigos de estado:**
+  Dado que `LazyTrip` combina componentes locales de UI (sin endpoints HTTP propios) con persistencia remota opcional en Cloud Firestore, el contrato de comunicación se define mediante las firmas de métodos de cada componente y las operaciones equivalentes sobre la capa de datos:
+  - **`CampoCalendario` (Java/Swing - Selección de fecha):**
+    - *Contrato:* `getDate()` / `setDate(Date fecha)` y validación de rango mediante eventos de cambio de propiedad.
+    - *Estado/Validación:* Retorna objeto `Date` válido o `null` si no hay fecha seleccionada; bloquea fechas inválidas en la capa de presentación.
+  - **`CampoReloj` (Java/Swing - Selección de hora en formato 24 h):**
+    - *Contrato:* `getHora()` / `setHora(String/LocalTime hora)` con formato estandarizado `HH:mm`.
+    - *Estado/Validación:* Garantiza valores en el rango `00:00`–`23:59`; evita errores de formato (`ParseException`) en los formularios consumidores.
+  - **`BotonDescargaInforme` (Java/Swing - Exportación de informe a PDF):**
+    - *Contrato:* `setGeneradorPdf(Supplier<byte[]> generadorPdf)` y `setNombreArchivoDefecto(String nombre)`.
+    - *Recurso interno:* Lectura de plantilla en classpath `/reportes/resumen.jrxml` (o `/reportes/actividad_usuario.jrxml`).
+    - *Estados de ejecución (equivalentes locales):*
+      - **OK (Éxito):** `generadorPdf.get()` devuelve `byte[]` válido, `Files.write(...)` escribe el `.pdf` en disco y muestra diálogo informativo.
+      - **Cancelación:** `JFileChooser.CANCEL_OPTION` → aborta sin modificar el sistema de archivos (no-op).
+      - **Error de configuración (`404`/`400` lógico):** `generadorPdf == null` o plantilla `.jrxml` no encontrada → aviso `JOptionPane.WARNING_MESSAGE` / `ERROR_MESSAGE`.
+      - **Error de compilación/E/S (`500` lógico):** Excepción de JasperReports o `IOException` → capturada en `catch`, notificada al usuario sin cerrar la aplicación.
+  - **`BotonDeshacerActividad` (Flutter/Dart - Eliminación de la última actividad):**
+    - *Contrato de UI:* `BotonDeshacerActividad({required VoidCallback? onDeshacer, bool pedirConfirmacion = true, bool habilitado = true})`.
+    - *Operación en repositorio / Cloud Firestore (equivalente a `DELETE /api/v1/viajes/{viajeId}/actividades/{actividadId}`):*
+      - `DELETE` lógico/físico mediante `actividadesRef.doc(ultimoId).delete()` o `actividades.removeLast()` en estado local.
+      - *Códigos / estados equivalentes:*
+        - **200 / 204 (Éxito):** Actividad eliminada de la lista/colección; `SnackBar` de confirmación y recálculo del presupuesto total.
+        - **400 / Deshabilitado:** Lista vacía (`actividades.isEmpty`) → botón deshabilitado visualmente (`onPressed: null`) o aviso `"No hay actividades para borrar."`.
+        - **401 / 403:** Sesión expirada o permisos insuficientes en reglas de Firestore → error capturado y notificado en UI.
+        - **500 / Error de red:** Fallo de escritura en Firestore → manejo mediante `try/catch` en el `Future` con mensaje de error al usuario.
+
+- **Flujos petición-respuesta (Diagramas de Secuencia UML):**
+  1. **Flujo crítico 1 (Exportación de informe PDF con `BotonDescargaInforme`):**
+     ```mermaid
+     sequenceDiagram
+         actor Usuario
+         participant Vista as VistaResumen
+         participant Boton as BotonDescargaInforme
+         participant FC as JFileChooser
+         participant JR as JasperReports Engine
+         participant FS as Sistema de Archivos
+
+         Usuario->>Boton: Clic en "Descargar PDF"
+         Boton->>Boton: Verifica generadorPdf != null
+         Boton->>FC: showSaveDialog(this)
+         FC-->>Usuario: Muestra selector (*.pdf)
+         Usuario->>FC: Selecciona ruta y pulsa "Guardar"
+         FC-->>Boton: APPROVE_OPTION (File destino)
+         Boton->>Vista: generadorPdf.get() (lambda)
+         Vista->>JR: compileReport("/reportes/resumen.jrxml")
+         JR-->>Vista: JasperReport
+         Vista->>JR: fillReport(reporte, parametros, dataSource)
+         JR-->>Vista: JasperPrint
+         Vista->>JR: exportReportToPdf(print)
+         JR-->>Vista: byte[] pdfBytes
+         Vista-->>Boton: byte[] pdfBytes
+         Boton->>FS: Files.write(destino.toPath(), pdfBytes)
+         FS-->>Boton: OK
+         Boton-->>Usuario: JOptionPane("PDF descargado con éxito")
+     ```
+
+  2. **Flujo crítico 2 (Configuración de fecha/hora y eliminación de última actividad en itinerario):**
+     ```mermaid
+     sequenceDiagram
+         actor Usuario
+         participant CalRel as CampoCalendario / CampoReloj
+         participant Pantalla as PantallaItinerario (Flutter)
+         participant Boton as BotonDeshacerActividad
+         participant Dialog as AlertDialog
+         participant DB as Estado Local / Firestore
+
+         Usuario->>CalRel: Selecciona fecha y hora (24h)
+         CalRel-->>Pantalla: Emite fecha/hora validada
+         Usuario->>Boton: Pulsa "Deshacer última actividad"
+         Boton->>Dialog: showDialog("¿Seguro que quieres borrar?")
+         Dialog-->>Usuario: Muestra Confirmar / Cancelar
+         Usuario->>Dialog: Pulsa "Borrar"
+         Dialog-->>Boton: true
+         Boton->>Pantalla: Ejecuta onDeshacer()
+         Pantalla->>DB: removeLast() / doc(ultimoId).delete()
+         DB-->>Pantalla: Confirmación (Stream / setState)
+         Pantalla-->>Usuario: Actualiza lista, recalcula gasto y muestra SnackBar
+     ```
 
 ### 2.3 Base De Datos
 ---
