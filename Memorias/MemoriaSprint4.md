@@ -426,45 +426,84 @@ Se guarda directamente dentro del documento del viaje en lugar de crear una cole
 - **Convenciones de nombres:** Se emplea `camelCase` para identificadores y referencias (`usuarioId`, `idHotel`, `nombreHotel`) y `snake_case` para fechas (`fecha_llegada`, `fecha_salida`, `fecha_registro`), respetando la estructura exacta definida en las reglas de seguridad.
 - **Redundancia intencional:** El único dato duplicado de forma consciente es el `email` (que ya vive en Firebase Authentication y se replica en `/usuarios/{userId}`) para poder mostrarlo en la interfaz y en vistas de administración sin tener que consultar servicios externos.
 - **Evolución del esquema (versionado):** Si en futuras versiones de **LazyTrip** se añaden nuevos campos opcionales (por ejemplo, presupuesto en `viajes` o notas en `actividades`), no será necesario migrar los documentos antiguos; la aplicación en Flutter gestionará su ausencia asignando valores por defecto de forma segura.
-### 2.4. Diseño de Seguridad
+## 2.4. Diseño de seguridad
 
-#### 2.4.1. Autenticación y Autorización
-* **Mecanismo de autenticación:** `Pendiente: describir gestión de tokens JWT / sesiones seguras con expiración o Firebase Auth]`.
-* **Almacenamiento de credenciales:** `Pendiente: especificar algoritmo de hashing adaptativo con salt —bcrypt / Argon2id— o delegación en proveedor seguro]`.
-* **Control de acceso basado en roles (Matriz RBAC):**
+El diseño de seguridad de **LazyTrip** se ha planteado desde las primeras fases del desarrollo bajo el principio de **seguridad por diseño (*security by design*)**. Al tratarse de una aplicación multiplataforma desarrollada en **Flutter** (Android, iOS y escritorio) conectada a una base de datos en la nube (**Cloud Firestore**) y a servicios de terceros, el objetivo es proteger tanto la integridad y confidencialidad de los datos de los usuarios como la infraestructura frente a accesos no autorizados, manipulación de información o exposición de credenciales.
 
-| Recurso / Entidad | USR-01 (Invitado) | USR-02 (Viajero Registrado) | USR-03 (Administrador) |
-| :--- | :---: | :---: | :---: |
-| Catálogo público de destinos | `READ` | `READ` | `CRUD` |
-| Perfil de usuario (`users`) | `CREATE` (Registro) | `READ / UPDATE` (Propio) | `CRUD` |
-| Viajes (`trips`) | Sin acceso | `CRUD` (Propio) / `READ-UPDATE` (Miembro) | `CRUD` |
-| Itinerarios y Gastos | Sin acceso | `CRUD` (Si pertenece al viaje) | `CRUD` |
+### Pilares clave del diseño
 
-#### 2.4.2. Protección de Datos
-* **Cumplimiento normativo (RGPD / LOPDGDD):** `Pendiente: explicar minimización de datos personales recogidos, derecho de supresión/borrado de cuenta y consentimiento explícito en el registro]`.
-* **Cifrado y gestión de secretos:** Todo el tráfico viaja cifrado bajo `HTTPS/TLS`. Queda estrictamente prohibido subir claves API, certificados o ficheros `.env` al repositorio (se incluye únicamente `.env.example` con variables vacías).
-* **Copias de seguridad:** `Pendiente: describir estrategia de respaldo automático / exportación periódica de la base de datos]`.
+* **Autenticación y control de acceso:** La gestión de identidades se delega íntegramente en **Firebase Authentication**, evitando implementar sistemas propios de registro o almacenamiento de contraseñas. El acceso a los recursos se controla mediante un modelo de **control de acceso basado en roles (RBAC)** y el principio de **menor privilegio**, aplicado directamente en el servidor a través de las reglas de seguridad de Cloud Firestore (`firestore.rules`). Adicionalmente, la arquitectura permite habilitar **MFA (autenticación multifactor)** y proveedores federados (**SSO**, como Google Sign-In) en futuras iteraciones sin alterar el modelo de datos.
+* **Protección de datos y comunicaciones:** Todo el tráfico de red entre el cliente Flutter, Firebase y las APIs externas viaja cifrado en tránsito mediante **HTTPS/TLS**. En reposo, Cloud Firestore cifra automáticamente todos los documentos y copias de seguridad dentro de la infraestructura de Google Cloud (multi-región `eur3`). Se prohíbe expresamente almacenar contraseñas, tokens privados o claves de API en texto plano dentro del código fuente o en almacenamiento local no cifrado del dispositivo.
+* **Codificación segura y validación:** Se aplica una estrategia de defensa en profundidad validando los datos tanto en la interfaz de Flutter como en el lado del servidor (`firestore.rules`), comprobando tipos, obligatoriedad de campos, longitudes, rangos de fechas y pertenencia del recurso antes de permitir cualquier lectura o escritura.
+* **Gestión de dependencias y frameworks:** Se emplean tecnologías con soporte activo y parches de seguridad frecuentes: **Flutter**, el SDK oficial de **Firebase** (`firebase_auth`, `cloud_firestore`) y librerías actualizadas para la generación de PDF y peticiones HTTP. Las dependencias declaradas en `pubspec.yaml` se auditan periódicamente (`flutter pub outdated` / avisos de seguridad) para evitar vulnerabilidades conocidas.
+* **Pruebas y monitorización continua:** El equipo revisa y prueba las reglas de seguridad de Firestore antes de cada despliegue (simulando accesos de usuarios no autenticados, usuarios estándar y administradores) y utiliza la consola de Firebase y el registro estructurado de errores para detectar anomalías, picos de peticiones denegadas o fallos en la comunicación con APIs externas.
 
-#### 2.4.3. Gestión de Errores y Validaciones
-* **Validación en doble capa:** Validación inmediata en cliente mediante los `Validators` de Flutter (UX) y validación estricta obligatoria en servidor/reglas de seguridad antes de persistir datos.
-* **Mitigación de vulnerabilidades comunes (OWASP):** `Pendiente: describir uso de consultas parametrizadas/ORM contra SQL Injection, saneamiento de entradas contra XSS, rate limiting y control de acceso en servidor]`.
-* **Formato homogéneo de errores:** Todas las excepciones controladas devuelven una estructura JSON estandarizada sin exponer *stack traces* ni detalles internos del servidor:
-  ```json
-  {
-    "error": {
-      "code": "VALIDATION_ERROR",
-      "message": "La fecha de salida debe ser posterior a la fecha de llegada.",
-      "timestamp": "2026-12-16T09:00:00Z"
-    }
-  }
-  ```
+---
 
-### 2.5. Diseño de Integraciones y APIs Externas
-*Pendiente: completar la tabla de integraciones externas..*
+### 2.4.1. Autenticación y autorización
+
+* **Mecanismo de autenticación:**
+  LazyTrip utiliza **Firebase Authentication**, que gestiona la sesión de cada usuario mediante **tokens JWT (*ID Tokens*)** firmados digitalmente. Estos tokens cuentan con un tiempo de expiración acotado (por defecto 1 hora) y son renovados y verificados de forma automática por el SDK de Firebase mediante un *refresh token* seguro. Si una sesión se revoca o la cuenta se deshabilita, el acceso a Firestore queda bloqueado de forma inmediata.
+* **Almacenamiento de credenciales:**
+  La aplicación **nunca guarda contraseñas** en Cloud Firestore ni en el dispositivo del usuario. Todo el proceso de registro, inicio de sesión y recuperación de cuenta es gestionado por Firebase Authentication, que aplica internamente algoritmos de *hashing* adaptativo seguro con *salt* único por usuario (basado en *scrypt* modificado por Google) para proteger las credenciales en sus servidores.
+* **Control de acceso basado en roles (RBAC):**
+  La autorización se verifica **siempre en el servidor** mediante `firestore.rules` antes de ejecutar cualquier operación. El sistema define tres perfiles diferenciados:
+
+| Perfil | Identificador / Rol en Firestore | Descripción del perfil | Permisos en `/usuarios/{userId}` | Permisos en `/viajes/{viajeId}` | Permisos en subcolecciones (`dias` y `actividades`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **USR-01** | *Sin sesión (Invitado)* | Usuario no autenticado que solo consulta o descarga itinerarios en PDF en memoria local. | **Denegado** (sin lectura ni escritura). | **Denegado** (sin lectura ni escritura). | **Denegado** (sin lectura ni escritura). |
+| **USR-02** | `user` (`usuario`) | Usuario registrado estándar con cuenta verificada en Firebase Auth. | **Leer, crear y actualizar solo su propio perfil** (`auth.uid == userId`). No puede modificar el campo `rol`. | **Leer, crear, actualizar y eliminar solo sus propios viajes** (`resource.data.usuarioId == auth.uid`). | **Leer, crear, actualizar y eliminar** únicamente si es propietario del documento padre `viajes/{viajeId}`. |
+| **USR-03** | `admin` (`administrador`) | Personal de gestión o soporte de la plataforma. | **Acceso total** de lectura, creación y modificación (incluida la gestión del campo `rol`). | **Acceso total** de lectura, modificación y borrado para tareas de soporte y mantenimiento. | **Acceso total** de lectura, modificación y borrado. |
+
+* **Regla de seguridad adicional:** Ningún usuario con perfil `USR-02` puede escalar sus propios privilegios ni asignarse el rol `"admin"` al crear o actualizar su documento en `/usuarios/{userId}`. Este campo queda estrictamente protegido en `firestore.rules`.
+
+---
+
+### 2.4.2. Protección de datos
+
+* **Cumplimiento normativo (RGPD / LOPDGDD):**
+  * **Residencia de datos en Europa:** La base de datos Cloud Firestore se ha aprovisionado en modo producción en la ubicación multi-región **`eur3` (Europa)**. Esta decisión garantiza tanto una menor latencia para los usuarios como el cumplimiento del Reglamento General de Protección de Datos (RGPD) y la LOPDGDD al mantener los datos dentro del Espacio Económico Europeo.
+  * **Principio de minimización de datos:** Únicamente se almacenan los datos estrictamente necesarios para ofrecer el servicio (`nombre`, `email`, `rol`, `fecha_registro` y los datos de los itinerarios). El usuario invitado (**USR-01**) no genera ningún registro en la base de datos, evitando la acumulación de datos temporales innecesarios.
+  * **Política de retención, borrado y consentimiento:** En el momento del registro se informa al usuario sobre la finalidad del tratamiento de sus datos. Los usuarios registrados pueden eliminar viajes concretos en cualquier momento y solicitar la supresión de su cuenta y de todos sus documentos asociados (derecho al olvido).
+* **Cifrado y gestión de secretos:**
+  * Todas las comunicaciones entre la app Flutter, Firebase y las APIs de terceros utilizan **HTTPS/TLS**.
+  * Se prohíbe de forma estricta subir credenciales privadas, claves de API de pago o archivos `.env` al repositorio de control de versiones (Git). El repositorio incluye únicamente un archivo **`.env.example`** con los nombres de las variables sin valores reales, y el fichero `.env` está incluido en `.gitignore`.
+  * En el caso de Google Maps / Places API, las claves se configuran con **restricciones de aplicación** (por paquete Android / Bundle ID iOS / dominio o IP) y **restricciones de API**, minimizando el impacto ante una posible filtración.
+* **Copias de seguridad y recuperación:**
+  * La propia arquitectura multi-región (`eur3`) de Cloud Firestore ofrece replicación automática y alta disponibilidad frente a fallos de infraestructura.
+  * Como medida complementaria ante borrados accidentales o errores lógicos, se establece una estrategia básica de **exportación periódica** de las colecciones principales (`usuarios` y `viajes` junto con sus subcolecciones) a un bucket de almacenamiento seguro y privado, permitiendo restaurar la información en caso de incidente.
+
+---
+
+### 2.4.3. Gestión de errores y validaciones
+
+* **Validación en doble capa:**
+  * **Capa de cliente (Flutter):** Antes de enviar cualquier formulario, la aplicación comprueba campos vacíos, formato válido de correo electrónico, longitud máxima de textos, número válido de viajeros/presupuesto y coherencia temporal (`fecha_salida >= fecha_llegada`). Esto ofrece una respuesta inmediata al usuario y reduce peticiones innecesarias.
+  * **Capa de servidor (`firestore.rules`):** Cada operación de escritura se vuelve a validar de forma obligatoria en Cloud Firestore. Se comprueba la existencia y el tipo exacto de cada campo (`string`, `number`, `timestamp`, `map`, `geopoint`), que `usuarioId` coincida con el `auth.uid` de la sesión activa y que el mapa obligatorio `alojamiento` contenga todas sus claves requeridas (`idHotel`, `nombreHotel`, `precio` y `url`).
+* **Mitigación de vulnerabilidades comunes (OWASP):**
+  * **Inyección de código / SQLi:** Al utilizar Cloud Firestore (NoSQL) mediante las consultas parametrizadas y tipadas del SDK oficial de Firebase, se evita la concatenación manual de sentencias y, con ello, los ataques de inyección SQL.
+  * **XSS y saneamiento:** Aunque Flutter no renderiza HTML arbitrario de forma nativa, todos los textos procedentes de usuarios o APIs externas se tratan como texto plano y se sanean antes de mostrarlos en pantalla o inyectarlos en la plantilla del PDF.
+  * **Control de abuso y *rate limiting*:** Firebase Authentication aplica límites automáticos de tasa (*rate limiting*) contra ataques de fuerza bruta en el inicio de sesión y registro. Asimismo, se configuran cuotas máximas y alertas de consumo en las APIs externas para evitar denegaciones de servicio económicas (*billing attacks*).
+* **Formato homogéneo de errores y registro (logging):**
+  Todas las excepciones procedentes de Firebase, la red o las APIs externas se capturan en la capa de servicios y se normalizan en una respuesta interna homogénea con estructura tipo JSON:
+
+```json
+{
+  "code": "TRIP_API_TIMEOUT",
+  "message": "No se pudieron obtener los datos del alojamiento en este momento. Inténtalo de nuevo más tarde.",
+  "timestamp": "2026-12-20T12:15:00Z"
+}
+```
+
+## 2.5. Diseño de integraciones y APIs externas
+
+Para enriquecer los itinerarios con ubicaciones exactas, lugares de interés reales y datos de alojamiento, **LazyTrip** consume los siguientes servicios de terceros:
 
 | Servicio / API Externa | Propósito en el Proyecto | Protocolo y Autenticación | Límites / Cuotas | Gestión de Fallos y Fallback |
 | :--- | :--- | :--- | :--- | :--- |
-| `Pendiente: ejemplo: API Geocodificación / Mapas]` | `Pendiente: obtener coordenadas y direcciones de destinos]` | `REST HTTPS / API Key en cabecera (.env)` | `Pendiente: ejemplo: 1.000 req/día]` | `Timeout de 5s, reintento controlado y entrada manual sin bloquear la app.` |
+| **Firebase Authentication** | Registro, inicio de sesión, gestión de sesiones (JWT) y cifrado seguro de credenciales sin guardar contraseñas en Firestore. | HTTPS / TLS mediante SDK oficial de Firebase (`firebase_auth`). | Cuotas del plan Firebase (límite automático de solicitudes por IP y usuario para evitar abuso o fuerza bruta). | Mensajes claros de error en pantalla (credenciales inválidas, falta de conexión) y bloqueo automático de escritura si el token caduca o no es válido. |
+| **Google Maps / Places API** | Desambiguación de destinos (ej. Córdoba, España vs. Córdoba, Argentina), obtención de coordenadas (`GeoPoint`), `googlePlace_id`, costes medios y pintado de paradas en el mapa. | REST HTTPS / API Key restringida por plataforma y almacenada en `.env`. | Cuotas diarias y mensuales de Google Cloud Platform controladas con alertas de facturación. | Timeout de 5 s, reintento controlado y uso de los datos `GeoPoint` cacheados en Firestore sin repetir llamadas. Si falla el alta, mensaje degradado sin bloquear la app. |
+| **Booking.com API** | Consulta y obtención de los datos del alojamiento obligatorio (`bookingHotel_id` / `idHotel`, `nombreHotel`, `precio` y `url`) embebidos dentro de cada viaje. | REST HTTPS / API Key en cabecera (`.env`). | Cuota según el plan del proveedor de la API (límite de peticiones por minuto/día). | Timeout de 5 s, reintento controlado y persistencia en el objeto `alojamiento` de Firestore tras la primera consulta. Si no responde, aviso degradado sin bloquear la app. |
 
 ---
 
