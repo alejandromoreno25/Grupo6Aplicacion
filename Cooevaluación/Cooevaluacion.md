@@ -23,7 +23,7 @@
 | Alejandro Moreno Luna | 90% |
 | Antonio Muñoz Herrera | 85% |
 | Joaquín Torrubia Oria | 90% |
-| Víctor Pérez Martínez | 0% |
+| Víctor Pérez Martínez | 60% |
 | Lucas Moreno Bravo | 80% |
 
 # Cooevaluación Sprint 4
