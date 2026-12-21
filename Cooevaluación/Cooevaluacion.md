@@ -29,7 +29,7 @@
 # Cooevaluación Sprint 4
 | Nombre del Integrante | Nota Final (%) |
 | :--- | :---: |
-| Alejandro Moreno Luna |  |
+| Alejandro Moreno Luna | 90% |
 | Antonio Muñoz Herrera | 85% |
 | Joaquín Torrubia Oria | 90% |
 | Víctor Pérez Martínez | 75% |
